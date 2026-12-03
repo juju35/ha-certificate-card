@@ -1,5 +1,6 @@
 # ha-certificate-card
 
+<!-- ha-marketplace:exclude-start -->
 [![Marketplace](https://img.shields.io/badge/Marketplace-Custom-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![HACS Validation](https://github.com/juju35/ha-certificate-card/actions/workflows/hacs.yml/badge.svg)](https://github.com/juju35/ha-certificate-card/actions/workflows/hacs.yml)
 [![Validate](https://github.com/juju35/ha-certificate-card/actions/workflows/validate.yml/badge.svg)](https://github.com/juju35/ha-certificate-card/actions/workflows/validate.yml)
@@ -7,6 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/juju35/ha-certificate-card)](https://github.com/juju35/ha-certificate-card/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/juju35/ha-certificate-card/blob/main/LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/julienstep9)
+<!-- ha-marketplace:exclude-end -->
 
 <p align="center"><img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/logo.svg" alt="Certificate Card" width="120"></p>
 
@@ -67,6 +69,7 @@ Any other timestamp sensor holding an expiry date can be listed with `entities`,
 
 Home Assistant 2024.8 or later, and the [Certificate Expiry integration](https://www.home-assistant.io/integrations/cert_expiry/) set up for each host to watch (**Settings → Devices & services → Add integration → Certificate Expiry**: host and port). The domain names need the [Whois integration](https://www.home-assistant.io/integrations/whois/), one entry per domain. The DNS checks need the [DNS IP integration](https://www.home-assistant.io/integrations/dnsip/) for each host name, or [Ping](https://www.home-assistant.io/integrations/ping/) sensors.
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Via the Marketplace (recommended)
@@ -92,6 +95,7 @@ Or manually:
    - URL: `/local/certificate-card.js`
    - Type: **JavaScript Module**
 4. Clear your browser cache and refresh
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
