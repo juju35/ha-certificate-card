@@ -121,8 +121,16 @@ const recordGif = async (browser, g, fps = 15) => {
     }
     await page.evaluate((t) => {
       // The card's transitions live in its shadow root, which document.getAnimations() does not list: without
-      // it they ran in real time and each render of a GIF caught them at a different point.
-      for (const a of [...document.getAnimations(), ...window.__card.shadowRoot.getAnimations()]) {
+      // it they ran in real time and each render of a GIF caught them at a different point. Every shadow root is
+      // walked, nested ones too, and a root's getAnimations() includes the animations of ::before / ::after
+      // (Element.getAnimations() leaves them out).
+      const all = new Set();
+      const walk = (r) => {
+        for (const a of r.getAnimations()) all.add(a);
+        for (const el of r.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot);
+      };
+      walk(document);
+      for (const a of all) {
         if (!window.__born.has(a)) window.__born.set(a, window.__eventAt);
         a.pause();
         a.currentTime = Math.max(0, t - window.__born.get(a));
@@ -144,9 +152,13 @@ const recordGif = async (browser, g, fps = 15) => {
   console.log(`screenshots/${g.file}.gif${written ? "" : " (unchanged)"}`);
 };
 
-const browser = await chromium.launch(
-  process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}
-);
+// --disable-partial-raster: a repaint redraws whole tiles. With partial raster, only the changed area of a tile is
+// redrawn over its previous content, so an anti-aliased edge depended on the frames drawn before (CI timing) and the
+// same capture came out with different pixels from one run to the next.
+const browser = await chromium.launch({
+  args: ["--disable-partial-raster"],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
 const shotDir = mkdtempSync(join(tmpdir(), "cc-shots-"));
 for (const s of shots) {
   // A fresh page for each capture: the card script declares its classes and custom elements once per page.
