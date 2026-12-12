@@ -64,8 +64,6 @@ export class CertificateEditorBase extends HTMLElement {
     const defaults = { ...Object.fromEntries(this.constructor.toggles), ...this.constructor.numbers, illustration_theme: DEFAULTS.illustration_theme };
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
-      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`];
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const config = { ...ev.detail.value };
@@ -93,10 +91,16 @@ export class CertificateEditorBase extends HTMLElement {
       this._dataKey = dataKey;
       this._form.data = data;
     }
-    const schemaKey = lang(this._hass, this._config);
+    // The schema follows the language and its texts: set again once the language's translations have loaded after a
+    // first render in English (scripts/i18n-split.mjs), with new label functions so that the field names are translated
+    // again as well.
+    const schema = this._schema();
+    const schemaKey = JSON.stringify([lang(this._hass, this._config), schema]);
     if (schemaKey !== this._schemaKey) {
       this._schemaKey = schemaKey;
-      this._form.schema = this._schema();
+      this._form.computeLabel = (s) => t(this._hass, this._config, s.name);
+      this._form.computeHelper = (s) => STRINGS[lang(this._hass, this._config)][`${s.name}_helper`];
+      this._form.schema = schema;
     }
   }
 }
