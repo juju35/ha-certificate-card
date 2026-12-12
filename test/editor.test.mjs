@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { load } from "./load.mjs";
 
-const { CertificateCardEditor, CertificateMiniCardEditor, CertificateCard, CertificateMiniCard } = load("certificate-card.js", [
+const { CertificateCardEditor, CertificateMiniCardEditor, CertificateCard, CertificateMiniCard, STRINGS, document } = load("certificate-card.js", [
+  "STRINGS",
+  "document",
   "CertificateCardEditor",
   "CertificateMiniCardEditor",
   "CertificateCard",
@@ -49,4 +51,31 @@ test("editor: the mini card's editor offers the full-card options its detailed v
   mini._config = {};
   const shown = names(mini._schema());
   for (const key of ["show_counts", "show_date", "only_problems", "expand_dns"]) assert.ok(shown.includes(key), key);
+});
+
+test("editor: schema and labels set again once the language's translations are in", () => {
+  let form;
+  document.createElement = (tag) => (form = { tag, addEventListener() {} });
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const fr = { ...STRINGS.fr };
+  for (const k of Object.keys(fr)) STRINGS.fr[k] = STRINGS.en[k];
+  try {
+    const ed = new CertificateCardEditor();
+    ed.appendChild = () => {};
+    const config = { type: "custom:certificate-card", language: "fr" };
+    ed.setConfig(config);
+    ed.hass = { states: {}, entities: {}, language: "en", locale: { language: "en" } };
+    const [schema, label] = [form.schema, form.computeLabel];
+    assert.equal(label({ name: "language" }), STRINGS.en.language);
+    Object.assign(STRINGS.fr, fr);
+    // The redraw the translations loader asks for once the file is in.
+    ed.setConfig(config);
+    assert.notEqual(form.schema, schema);
+    assert.notEqual(form.computeLabel, label);
+    assert.ok(JSON.stringify(form.schema).includes(JSON.stringify(fr.lang_auto)));
+    assert.equal(form.computeLabel({ name: "language" }), fr.language);
+  } finally {
+    Object.assign(STRINGS.fr, fr);
+    delete document.createElement;
+  }
 });
