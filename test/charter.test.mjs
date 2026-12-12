@@ -5,7 +5,7 @@ import { sources } from "./source.mjs";
 
 const css = Object.values(sources).join("\n");
 // The declarations of a CSS rule of the cards' styles, by its exact selector.
-const rule = (sel) => css.match(new RegExp(`(?:^|\\n)[ \\t]*${sel.replace(/[.()[\]:]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+const rule = (sel) => css.match(new RegExp(`(?:^|\\n)[ \\t]*${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
 
 test("charter: no filled button", () => {
   assert.ok(rule(".zoom"));
