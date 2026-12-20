@@ -46,6 +46,7 @@ Certificates, domain names and DNS IP sensors are **discovered automatically**, 
 - Configurable thresholds: orange under 30 days, red under 7 days by default; expired and invalid certificates in red, with the error the integration reports (hostname mismatch…)
 - Valid / expiring / expired counters, and an "only certificates needing attention" mode
 - Header status: *All valid*, *Expiring soon*, *Expired*, *Invalid* or *DNS issue*, and the next expiry (*Next expiry in 4 days*)
+- **Domain availability**: each domain name can carry its checks (`domains`) — its DNS records (A, AAAA, MX, TXT…: *DNS ok*, or *MX missing* in orange), whether it answers (the HTTP code or *Up* with the response time, *No answer* in red with *down for 12 min*) — and the section opens with *Answering*, *DNS* and *Next expiry* tiles. The DNS IP sensors of the domain and a Ping or Uptime Kuma sensor of the domain or its `www.` are found by themselves; a domain with no Whois entry is listed all the same; a domain not answering turns the header to *Site down*
 - Optional DNS checks, in a section that folds and unfolds: DNS IP sensors (resolved or not, with the address) and Ping or other connectivity binary sensors (reachable or not)
 - Click any row to open its Home Assistant history (more-info dialog)
 - Detail button at the top right of the mini card: it switches to the full card and back; a click anywhere outside the card brings the compact view back
@@ -60,8 +61,9 @@ Certificates, domain names and DNS IP sensors are **discovered automatically**, 
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/cert_expiry.svg" alt="" width="16"> [Certificate Expiry](https://www.home-assistant.io/integrations/cert_expiry/) (built in) | One row per certificate: host name, expiry date, days left, valid / expiring / expired / invalid with its error. Found automatically through the entity registry |
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/whois.png" alt="" width="16"> [Whois](https://www.home-assistant.io/integrations/whois/) (built in) | One row per domain name, in a *Domain names* section: expiry date, registrar, days left, valid / expiring / expired. Found automatically through the entity registry (the *Days until expiration* sensor of each domain) |
-| <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/dnsip.svg" alt="" width="16"> [DNS IP](https://www.home-assistant.io/integrations/dnsip/) (built in) | One DNS check per sensor: the resolved address, or *Not resolved*. Found automatically through the entity registry |
-| <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/ping.svg" alt="" width="16"> [Ping](https://www.home-assistant.io/integrations/ping/) (built in), or any connectivity binary sensor | One DNS check per entity: *Reachable* or *Unreachable*. Listed by hand with `dns_entities` (a Ping sensor often tracks a phone or a computer, not a server) |
+| <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/dnsip.svg" alt="" width="16"> [DNS IP](https://www.home-assistant.io/integrations/dnsip/) (built in) | One DNS check per sensor: the resolved address, or *Not resolved*. Found automatically through the entity registry; the sensors of a domain name also give its *DNS ok* pill |
+| <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/ping.svg" alt="" width="16"> [Ping](https://www.home-assistant.io/integrations/ping/) (built in), or any connectivity binary sensor | One DNS check per entity: *Reachable* or *Unreachable*. Listed by hand with `dns_entities` (a Ping sensor often tracks a phone or a computer, not a server). A Ping sensor of a domain name, or of its `www.`, is its answer |
+| [Uptime Kuma](https://www.home-assistant.io/integrations/uptime_kuma/) (built in), [Scrape](https://www.home-assistant.io/integrations/scrape/), [RESTful](https://www.home-assistant.io/integrations/rest/) or [Template](https://www.home-assistant.io/integrations/template/) sensors | A domain name's answer (`answer`: a monitor up or down, an HTTP code), its response time (`response_time`) and its other records (`records`: an MX or TXT record a sensor holds) |
 
 Any other timestamp sensor holding an expiry date can be listed with `entities`, and so can a sensor holding a number of days left.
 
@@ -128,6 +130,16 @@ exclude:
   - sensor.old_example_com_cert_expiry
 domain_entities:
   - sensor.example_org_days_until_expiration
+domains:
+  - domain: example.org
+    records:
+      - sensor.example_org_ipv4
+      - entity: sensor.example_org_mx
+        type: MX
+    answer: sensor.example_org_http_status
+    response_time: sensor.example_org_response_time
+  - domain: home.example.io
+    answer: binary_sensor.home_example_io
 show_domains: true
 warning_days: 30
 critical_days: 7
@@ -166,6 +178,7 @@ language: fr
 | `exclude` | both | — | Certificates or domain names to hide (with automatic discovery) |
 | `show_domains` | both | `true` | Domain names watched by Whois (shown when there is at least one) |
 | `domain_entities` | both | Every Whois *Days until expiration* sensor | Domain names to list: entity ids, or `entity` / `name` pairs |
+| `domains` | both | — | YAML only. Domain names with their checks: `domain`, its Whois sensor (`entity`, else the Whois row of that name), `records` (entity ids or `entity` / `type` pairs: a DNS IP sensor, or a sensor holding a record; *DNS ok* or *MX missing*), `answer` (a binary sensor, or a sensor holding an HTTP code or up / down) and `response_time` (a sensor in ms or s); `name` renames the row. A domain with no Whois sensor gets a row of its own. Without `records` / `answer`, the DNS IP sensors of the domain and a Ping or Uptime Kuma binary sensor of the domain or its `www.` are used |
 | `warning_days` | both | `30` | Days left under which a certificate turns orange |
 | `critical_days` | both | `7` | Days left under which a certificate turns red |
 | `show_counts` | both | `true` | Valid / expiring / expired counters |
@@ -191,6 +204,12 @@ DNS checks expanded, with a Ping sensor (`dns_entities`, `expand_dns: true`):
 | Light | Dark |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/screenshots/card-dns.png" alt="DNS checks" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/screenshots/card-dns-dark.png" alt="DNS checks dark" width="400"> |
+
+Domain names with their checks (`domains`): records, answer and response time, a domain without Whois not answering:
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/screenshots/card-domains.png" alt="domain names with their checks" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/screenshots/card-domains-dark.png" alt="domain names with their checks dark" width="400"> |
 
 Only certificates needing attention (`only_problems: true`, no counters, no DNS checks):
 
@@ -224,7 +243,9 @@ A certificate's state is its expiry date. The days left are counted from now and
 | none left | red | Expired |
 | any, but the integration reports the certificate invalid | red | Invalid, with its error |
 
-The header shows the most urgent status: an expired certificate first, then an invalid one, one expiring soon, then a DNS check failing; a click on it opens that entity.
+The header shows the most urgent status: an expired certificate first, then an invalid one, a domain name not answering (*Site down*), one expiring soon, then a domain name missing a record or a DNS check failing; a click on it opens that entity.
+
+A domain name's checks: each record is there when its sensor holds a value (a DNS IP sensor resolves), missing when it is empty or *unknown* — the domain turns orange. Its answer is a binary sensor (on: up), or a sensor holding an HTTP code (2xx and 3xx: up) or *up* / *down*; not answering turns it red, with the time since it stopped (the entity's last change). The response time comes from `response_time`, or a Ping sensor's average round trip.
 
 A DNS IP sensor holds the address the host name resolves to, and becomes *unknown* when it does not resolve: the card shows *Not resolved* in red. A binary sensor is *Reachable* when on, *Unreachable* when off.
 
