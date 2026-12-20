@@ -45,8 +45,8 @@ Certificates, domain names and DNS IP sensors are **discovered automatically**, 
 - Domain names watched by the Whois integration in their own section, with their expiry date, registrar, days left and a bar (full bar: one year); they count in the header status and the counters, and the mini card lists them with the certificates, the soonest first
 - Configurable thresholds: orange under 30 days, red under 7 days by default; expired and invalid certificates in red, with the error the integration reports (hostname mismatch…)
 - Valid / expiring / expired counters, and an "only certificates needing attention" mode
-- Header status: *All valid*, *Expiring soon*, *Expired*, *Invalid* or *DNS issue*, and the next expiry (*Next expiry in 4 days*)
-- **Domain availability**: each domain name can carry its checks (`domains`) — its DNS records (A, AAAA, MX, TXT…: *DNS ok*, or *MX missing* in orange), whether it answers (the HTTP code or *Up* with the response time, *No answer* in red with *down for 12 min*) — and the section opens with *Answering*, *DNS* and *Next expiry* tiles. The DNS IP sensors of the domain and a Ping or Uptime Kuma sensor of the domain or its `www.` are found by themselves; a domain with no Whois entry is listed all the same; a domain not answering turns the header to *Site down*
+- Header status: *All valid*, *Expiring soon*, *Expired*, *Invalid*, *Renew soon*, *Site down* or *DNS issue*, and the next expiry (*Next expiry in 4 days*)
+- **Domain availability**: each domain name can carry its checks (`domains`) — its DNS records (A, AAAA, MX, TXT…: *DNS ok*, or *MX missing* in orange), whether it answers (the HTTP code or *Up* with the response time, *no answer* in red) — and the section opens with *Answering*, *DNS* and *Next expiry* tiles, its rows sorted by expiry: the name over its pills, and on the right the time left (orange under 30 days) over the registrar, *auto-renew off* (`auto_renew: false`) or *down for 12 min*. A DNS IP sensor shown on a domain's row is not listed again under *DNS checks*. The DNS IP sensors of the domain and a Ping or Uptime Kuma sensor of the domain or its `www.` are found by themselves; a domain with no Whois entry is listed all the same; a domain to renew soon turns the header to *Renew soon*, one not answering to *Site down*
 - Optional DNS checks, in a section that folds and unfolds: DNS IP sensors (resolved or not, with the address) and Ping or other connectivity binary sensors (reachable or not)
 - Click any row to open its Home Assistant history (more-info dialog)
 - Detail button at the top right of the mini card: it switches to the full card and back; a click anywhere outside the card brings the compact view back
@@ -138,6 +138,7 @@ domains:
         type: MX
     answer: sensor.example_org_http_status
     response_time: sensor.example_org_response_time
+    auto_renew: false
   - domain: home.example.io
     answer: binary_sensor.home_example_io
 show_domains: true
@@ -169,7 +170,7 @@ language: fr
 
 | Option | Card | Default | Description |
 |---|---|---|---|
-| `title` | both | Certificates | Card title |
+| `title` | both | Certificates (*Domain names* when only domain names are listed) | Card title |
 | `illustration` | both | `true` | Animated illustrated header (certificate on the wall, padlock on the desk, following the status); `false` keeps a classic header |
 | `illustration_theme` | both | `auto` | Header picture: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `show_title` | both | `true` | Show the title in the header (e.g. `false` under a section heading of your own) |
@@ -178,7 +179,7 @@ language: fr
 | `exclude` | both | — | Certificates or domain names to hide (with automatic discovery) |
 | `show_domains` | both | `true` | Domain names watched by Whois (shown when there is at least one) |
 | `domain_entities` | both | Every Whois *Days until expiration* sensor | Domain names to list: entity ids, or `entity` / `name` pairs |
-| `domains` | both | — | YAML only. Domain names with their checks: `domain`, its Whois sensor (`entity`, else the Whois row of that name), `records` (entity ids or `entity` / `type` pairs: a DNS IP sensor, or a sensor holding a record; *DNS ok* or *MX missing*), `answer` (a binary sensor, or a sensor holding an HTTP code or up / down) and `response_time` (a sensor in ms or s); `name` renames the row. A domain with no Whois sensor gets a row of its own. Without `records` / `answer`, the DNS IP sensors of the domain and a Ping or Uptime Kuma binary sensor of the domain or its `www.` are used |
+| `domains` | both | — | YAML only. Domain names with their checks: `domain`, its Whois sensor (`entity`, else the Whois row of that name), `records` (entity ids or `entity` / `type` pairs: a DNS IP sensor, or a sensor holding a record; *DNS ok* or *MX missing*), `answer` (a binary sensor, or a sensor holding an HTTP code or up / down) `response_time` (a sensor in ms or s) and `auto_renew` (`false` shows *auto-renew off* on the row: Whois does not tell); `name` renames the row. A domain with no Whois sensor gets a row of its own. Without `records` / `answer`, the DNS IP sensors of the domain and a Ping or Uptime Kuma binary sensor of the domain or its `www.` are used |
 | `warning_days` | both | `30` | Days left under which a certificate turns orange |
 | `critical_days` | both | `7` | Days left under which a certificate turns red |
 | `show_counts` | both | `true` | Valid / expiring / expired counters |
@@ -243,7 +244,7 @@ A certificate's state is its expiry date. The days left are counted from now and
 | none left | red | Expired |
 | any, but the integration reports the certificate invalid | red | Invalid, with its error |
 
-The header shows the most urgent status: an expired certificate first, then an invalid one, a domain name not answering (*Site down*), one expiring soon, then a domain name missing a record or a DNS check failing; a click on it opens that entity.
+The header shows the most urgent status: an expired certificate first, then an invalid one, one expiring soon (*Renew soon* for a domain name), a domain name not answering (*Site down*), then a domain name missing a record or a DNS check failing; a click on it opens that entity.
 
 A domain name's checks: each record is there when its sensor holds a value (a DNS IP sensor resolves), missing when it is empty or *unknown* — the domain turns orange. Its answer is a binary sensor (on: up), or a sensor holding an HTTP code (2xx and 3xx: up) or *up* / *down*; not answering turns it red, with the time since it stopped (the entity's last change). The response time comes from `response_time`, or a Ping sensor's average round trip.
 

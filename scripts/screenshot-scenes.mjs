@@ -5,11 +5,17 @@ import { iso_in } from "./mock-states.mjs";
 // Domain names with their checks: records, answer and response time (`domains`).
 export const checkedDomains = {
   domains: [
-    { domain: "example.net", records: ["sensor.example_net_a", { entity: "sensor.example_net_mx", type: "MX" }], answer: "sensor.example_net_http", response_time: "sensor.example_net_response_time" },
+    { domain: "example.net", records: ["sensor.example_net_a", { entity: "sensor.example_net_mx", type: "MX" }], answer: "sensor.example_net_http", response_time: "sensor.example_net_response_time", auto_renew: false },
+    { domain: "example.com", records: ["sensor.example_com_a", { entity: "sensor.example_com_mx", type: "MX" }], answer: "sensor.example_com_http", response_time: "sensor.example_com_response_time" },
     { domain: "example.org", records: ["sensor.example_org_a", { entity: "sensor.example_org_mx", type: "MX" }], answer: "sensor.example_org_http", response_time: "sensor.example_org_response_time" },
     { domain: "home.example.io", records: ["sensor.home_example_io_a"], answer: "binary_sensor.home_example_io" },
   ],
 };
+
+// The mock certificates, left out of the domains capture.
+const certIds = ["home.example.org", "cloud.example.org", "nas.example.org", "vpn.example.net", "legacy.example.com", "mail.example.com"].map(
+  (h) => `sensor.${h.replace(/\W/g, "_")}_expiration_du_certificat`,
+);
 
 const withPing = { dns_entities: ["sensor.home_example_org_ipv4", "sensor.vpn_example_net_ipv4", "sensor.legacy_example_com_ipv4", "binary_sensor.passerelle"] };
 
@@ -18,7 +24,7 @@ const withPing = { dns_entities: ["sensor.home_example_org_ipv4", "sensor.vpn_ex
 const lightShots = [
   { file: "card", type: "certificate-card", theme: "light", width: 460, config: {} },
   { file: "card-dns", type: "certificate-card", theme: "light", width: 460, config: { ...withPing, expand_dns: true } },
-  { file: "card-domains", type: "certificate-card", theme: "light", width: 460, config: { ...checkedDomains, show_dns: false, show_counts: false, entities: ["sensor.vpn_example_net_expiration_du_certificat"] } },
+  { file: "card-domains", type: "certificate-card", theme: "light", width: 460, config: { ...checkedDomains, title: "Domains", show_dns: false, show_counts: false, exclude: certIds } },
   { file: "card-problems", type: "certificate-card", theme: "light", width: 460, config: { only_problems: true, show_counts: false, show_dns: false } },
   { file: "mini-card", type: "certificate-mini-card", theme: "light", width: 380, config: {} },
   { file: "mini-card-zoom", type: "certificate-mini-card", theme: "light", width: 460, config: {}, zoom: true },
