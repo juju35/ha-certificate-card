@@ -3,9 +3,9 @@ import { test } from "node:test";
 import { devices, entities, NOW, states } from "../scripts/mock-states.mjs";
 import { load } from "./load.mjs";
 
-const { findCerts, findDomains, findDns, certInfo, dnsInfo, sortCerts, summary, nameOf, thresholds, fmtLeft, fmtWhen, CertificateCard, CertificateMiniCard } = load(
+const { findCerts, findDomains, findDns, certInfo, dnsInfo, sortCerts, summary, nameOf, thresholds, fmtLeft, fmtWhen, fmtFor, fmtLong, withoutDomainRecords, CertificateCard, CertificateMiniCard } = load(
   "certificate-card.js",
-  ["findCerts", "findDomains", "findDns", "certInfo", "dnsInfo", "sortCerts", "summary", "nameOf", "thresholds", "fmtLeft", "fmtWhen", "CertificateCard", "CertificateMiniCard"]
+  ["findCerts", "findDomains", "findDns", "certInfo", "dnsInfo", "sortCerts", "summary", "nameOf", "thresholds", "fmtLeft", "fmtWhen", "fmtFor", "fmtLong", "withoutDomainRecords", "CertificateCard", "CertificateMiniCard"]
 );
 
 const DAY = 864e5;
@@ -99,24 +99,24 @@ test("sort: soonest expiry first, certificates without a date last", () => {
 test("domains: every Whois days-until-expiration sensor, its exact date and registrar, exclude and show_domains", () => {
   const h = hass();
   const ids = findDomains(h).map((i) => i.entity);
-  same(ids, ["sensor.example_net_jours_avant_expiration", "sensor.example_org_jours_avant_expiration"]);
-  const net = certInfo(h, {}, findDomains(h)[0], NOW);
-  same([net.name, net.type, net.kind, net.cls, net.registrar], ["example.net", "domain", "expiring", "warn", "Registrar Corp"]);
+  same(ids, ["sensor.example_com_jours_avant_expiration", "sensor.example_net_jours_avant_expiration", "sensor.example_org_jours_avant_expiration", "sensor.home_example_io_jours_avant_expiration"]);
+  const net = certInfo(h, {}, findDomains(h)[1], NOW);
+  same([net.name, net.type, net.kind, net.cls, net.registrar], ["example.net", "domain", "expiring", "warn", "Example Registrar"]);
   // The date without a time zone is read as UTC, to the second (not the floored days of the state).
-  assert.equal(net.expiry, NOW + Math.round(25.6 * DAY / 1000) * 1000);
-  assert.equal(findDomains(h, { exclude: [ids[0]] }).length, 1);
+  assert.equal(net.expiry, NOW + Math.round(24.4 * DAY / 1000) * 1000);
+  assert.equal(findDomains(h, { exclude: [ids[0]] }).length, 3);
   same(findDomains(h, { show_domains: false }), []);
-  same(findDomains(h, { domain_entities: ["sensor.d"] }), [{ entity: "sensor.d", type: "domain" }]);
+  same(findDomains(h, { domain_entities: ["sensor.d"] }).map((d) => [d.entity, d.type]), [["sensor.d", "domain"]]);
   // Without a translation key in the registry: the Whois sensor in days.
   const bare = { ...h, entities: Object.fromEntries(Object.entries(entities).map(([k, v]) => [k, { ...v, translation_key: undefined }])) };
-  assert.equal(findDomains(bare).length, 2);
+  assert.equal(findDomains(bare).length, 4);
 });
 
 test("domains: own section on the full card, in the counters and the header, mixed in the mini card", () => {
   const { html } = render(CertificateCard);
-  assert.match(html, /Domain names<span class="count">1\/2<\/span>/);
+  assert.match(html, /Domain names<span class="count">3\/4<\/span>/);
   assert.match(html, /class="item domain[^"]*"[^>]*data-entity="sensor\.example_net_jours_avant_expiration"/);
-  assert.match(html, /Expires on Dec 8, 2026 · Registrar Corp/);
+  assert.match(html, /Expires on Dec 7, 2026 · Example Registrar/);
   assert.match(html, /class="count-tile ok"[\s\S]*?<span class="v">3<\/span>/);
   const p = render(CertificateCard, { only_problems: true }).html;
   assert.match(p, /example\.net/);
@@ -125,7 +125,85 @@ test("domains: own section on the full card, in the counters and the header, mix
   const mini = render(CertificateMiniCard, { max_items: 8 }).html;
   assert.equal([...mini.matchAll(/class="icon web"/g)].length, 2);
   const only = render(CertificateCard, { entities: ["sensor.none"], show_dns: false }, { ...hass(), states: Object.fromEntries(Object.entries(states).filter(([k]) => k.includes("jours"))) }).html;
-  assert.match(only, /Next expiry in 25 days/);
+  assert.match(only, /Next expiry in 24 days/);
+});
+
+// Domains with their checks: example.net with its A and MX records and an HTTP code (auto-renew off), example.org
+// missing its MX, home.example.io not answering for 12 minutes, solo.example.dev with no Whois.
+const CHECKED = {
+  domains: [
+    { domain: "example.net", records: ["sensor.example_net_a", { entity: "sensor.example_net_mx", type: "MX" }], answer: "sensor.example_net_http", response_time: "sensor.example_net_response_time", auto_renew: false },
+    { domain: "example.org", records: ["sensor.example_org_a", { entity: "sensor.example_org_mx", type: "MX" }], answer: "sensor.example_org_http", response_time: "sensor.example_org_response_time" },
+    { domain: "home.example.io", records: ["sensor.home_example_io_a"], answer: "binary_sensor.home_example_io" },
+    { domain: "solo.example.dev", answer: "sensor.example_org_http" },
+  ],
+};
+
+test("domain checks: records, answer and response time from `domains`, a domain without Whois listed all the same", () => {
+  const h = hass();
+  const list = findDomains(h, CHECKED);
+  same(list.map((d) => d.domain), ["example.com", "example.net", "example.org", "home.example.io", "solo.example.dev"]);
+  const [, net, org, io, solo] = list.map((d) => certInfo(h, CHECKED, d, NOW));
+  same([net.cls, net.missing, net.answer.up, net.answer.code, net.answer.ms], ["warn", [], true, 200, 84], "example.net: renewal near, all records, 200 in 84 ms");
+  same(net.records.map((r) => [r.type, r.cls]), [["A", "ok"], ["MX", "ok"]]);
+  same([org.cls, org.missing], ["warn", ["MX"]], "example.org: its MX missing");
+  same([io.kind, io.cls, io.expCls, io.answer.up], ["valid", "crit", "ok", false], "home.example.io: not answering, its expiry far");
+  assert.equal(io.answer.since, NOW - 12 * 6e4);
+  same([net.autoRenew, org.autoRenew], [false, null]);
+  same([solo.kind, solo.expCls, solo.expiry, solo.answer.up], ["unchecked", "idle", null, true], "solo.example.dev: no Whois, listed all the same");
+  // The header: a domain name to renew soon comes first (after an expired or invalid certificate), then one not
+  // answering.
+  const st = summary([net, org, io], []);
+  same([st.key, st.cls], ["renew_soon", "warn"]);
+  same(summary([org, io], []).key, "site_down");
+  same(summary([{ ...net, type: "cert" }], []).key, "expiring");
+  same(summary([{ ...org, kind: "valid", cls: "warn" }], []).key, "dns_issue");
+  assert.equal(fmtFor(12 * 6e4, "en"), "12 min");
+  same([fmtLong(24.4 * DAY, "en"), fmtLong(400 * DAY, "en"), fmtLong(760 * DAY, "en")], ["24 days", "1 year", "2 years"]);
+});
+
+test("domain checks: found by themselves (DNS IP of the domain, Ping of its www), and an HTTP error code", () => {
+  const h = hass();
+  const st = { ...h.states };
+  const en = { ...h.entities };
+  const dv = { ...h.devices };
+  const add = (id, platform, device, state, attributes = {}) => {
+    dv[device] = { id: device, name: device };
+    en[id] = { entity_id: id, platform, device_id: device };
+    st[id] = { entity_id: id, state, attributes, last_changed: new Date(NOW).toISOString() };
+  };
+  add("sensor.net_ip", "dnsip", "example.net", "203.0.113.30", { querytype: "AAAA" });
+  add("binary_sensor.net_ping", "ping", "www.example.net", "on", { round_trip_time_avg: 21.4 });
+  const auto = { ...h, states: st, entities: en, devices: dv };
+  const net = certInfo(auto, {}, findDomains(auto).find((d) => d.domain === "example.net"), NOW);
+  // The DNS IP sensor shown on the domain's row is left out of the DNS checks.
+  same(withoutDomainRecords(findDns(auto), findDomains(auto)).map((i) => i.entity).includes("sensor.net_ip"), false);
+  assert.match(render(CertificateCard, { expand_dns: true }, auto).html, /data-section="dns"[^>]*>[\s\S]*?2\/3/);
+  same([net.records.map((r) => r.type), net.answer.up, net.answer.ms], [["AAAA"], true, 21]);
+  st["sensor.code"] = { entity_id: "sensor.code", state: "503", attributes: {}, last_changed: new Date(NOW - 3 * 36e5).toISOString() };
+  const bad = certInfo(auto, {}, findDomains(auto, { domains: [{ domain: "example.net", answer: "sensor.code" }] }).find((d) => d.domain === "example.net"), NOW);
+  same([bad.cls, bad.answer.up, bad.answer.code], ["crit", false, 503]);
+});
+
+test("domain checks: tiles, pills and the down time on the full card; names escaped", () => {
+  const html = render(CertificateCard, CHECKED).html;
+  assert.match(html, /class="dtile crit"><div class="k">Answering<\/div><div class="v">3 of 4<\/div>/);
+  assert.match(html, /class="dtile warn"><div class="k">DNS<\/div><div class="v">1 to check<\/div>/);
+  assert.match(html, /class="dtile warn"><div class="k">Next expiry<\/div><div class="v">24 days<\/div>/);
+  assert.match(html, /by expiry<\/span>/);
+  assert.match(html, /<div class="exp">24 days<\/div><div class="sub">auto-renew off<\/div>/);
+  assert.match(html, /<div class="exp">1 year<\/div><div class="sub">Example Registrar<\/div>/);
+  const order = [...html.matchAll(/class="item domain checked[^"]*"[^>]*aria-label="([^ ]+)/g)].map((m) => m[1]);
+  same(order, ["example.net", "example.com", "example.org", "home.example.io", "solo.example.dev"]);
+  assert.match(html, /<span class="chk ok">DNS ok<\/span><span class="chk ok">200 · 84 ms<\/span>/);
+  assert.match(html, /<span class="chk warn">MX missing<\/span>/);
+  assert.match(html, /<span class="chk crit">no answer<\/span>/);
+  assert.match(html, /<div class="exp">2 years<\/div><div class="sub">down for 12 min<\/div>/);
+  assert.match(html, /class="item domain checked clickable idle"[\s\S]*?<div class="exp">—<\/div>/);
+  // No checks: no tiles, rows as before.
+  assert.doesNotMatch(render(CertificateCard).html, /class="dtiles"/);
+  const evil = render(CertificateCard, { domains: [{ domain: '<img src=x onerror="1">', answer: "binary_sensor.home_example_io" }] }).html;
+  assert.doesNotMatch(evil, /<img src=x/);
 });
 
 test("DNS: resolved with its address, not resolved, Ping reachable or not", () => {
@@ -217,7 +295,7 @@ test("full card: translated, and dates in the language", () => {
 test("mini card: the most urgent certificates, counters and a detail button", () => {
   const { card, html } = render(CertificateMiniCard);
   assert.equal([...html.matchAll(/class="row clickable/g)].length, 3);
-  assert.match(html, /\+5 more/);
+  assert.match(html, /\+7 more/);
   assert.match(html, /class="zoom"/);
   assert.match(html, /2\/3/);
   assert.doesNotMatch(render(CertificateMiniCard, { zoom: false }).html, /class="zoom"/);

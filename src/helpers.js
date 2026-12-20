@@ -61,6 +61,18 @@ export const fmtLeft = (ms, loc) => {
   }
 };
 
+// The time left in full words, for a domain name: "24 days", past a year in years ("1 year", "2 years").
+export const fmtLong = (ms, loc) => {
+  if (ms < DAY) return fmtLeft(ms, loc);
+  const days = Math.floor(ms / DAY);
+  const [unit, v] = days >= 365 ? ["year", Math.floor(days / 365)] : ["day", days];
+  try {
+    return new Intl.NumberFormat(loc, { style: "unit", unit, unitDisplay: "long" }).format(v);
+  } catch (_err) {
+    return `${v} ${unit}${v > 1 ? "s" : ""}`;
+  }
+};
+
 // "in 12 days", "tomorrow", "2 days ago": the language's own phrasing, under a day in hours.
 export const fmtWhen = (ms, loc) => {
   const abs = Math.abs(ms);
@@ -70,6 +82,18 @@ export const fmtWhen = (ms, loc) => {
     return new Intl.RelativeTimeFormat(loc, { numeric: "auto" }).format(v, unit);
   } catch (_err) {
     return String(v);
+  }
+};
+
+// A duration, compact: "12 min", "3 h", "2 d".
+export const fmtFor = (ms, loc) => {
+  const abs = Math.max(0, ms);
+  const [unit, size] = abs >= DAY ? ["day", DAY] : abs >= HOUR ? ["hour", HOUR] : ["minute", 6e4];
+  const v = Math.max(1, Math.floor(abs / size));
+  try {
+    return new Intl.NumberFormat(loc, { style: "unit", unit, unitDisplay: "short" }).format(v);
+  } catch (_err) {
+    return `${v} ${unit}`;
   }
 };
 

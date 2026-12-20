@@ -56,7 +56,31 @@ const whois = (domain, days, registrar) => {
   entity(`sensor.${id}_date_d_expiration`, "whois", `whois:${domain}`, iso(days), { device_class: "timestamp" }, "expiration_date");
   devices[`whois:${domain}`].name = domain;
 };
-whois("example.org", 210.4, "Example Registrar");
-whois("example.net", 25.6, "Registrar Corp");
+whois("example.net", 24.4, "Example Registrar");
+whois("example.com", 210.4, "Example Registrar");
+whois("example.org", 400.4, "Example Registrar");
+whois("home.example.io", 760.4, "Example Registrar");
+
+// Checks of the domains (`domains`): their records (template sensors holding the answer, or nothing), whether they
+// answer (an HTTP code, a connectivity binary sensor) and their response time in ms. home.example.io stopped
+// answering 12 minutes ago.
+const check = (entity_id, state, attributes = {}, ago = 0) => {
+  entities[entity_id] = { entity_id, platform: "template", device_id: null, translation_key: null };
+  states[entity_id] = { entity_id, state: String(state), attributes, last_changed: new Date(NOW - ago).toISOString() };
+};
+check("sensor.example_net_a", "203.0.113.30");
+check("sensor.example_net_mx", "mx.example.net");
+check("sensor.example_net_http", "200");
+check("sensor.example_net_response_time", "84", { unit_of_measurement: "ms" });
+check("sensor.example_com_a", "203.0.113.32");
+check("sensor.example_com_mx", "mx.example.com");
+check("sensor.example_com_http", "200");
+check("sensor.example_com_response_time", "61", { unit_of_measurement: "ms" });
+check("sensor.example_org_a", "203.0.113.31");
+check("sensor.example_org_mx", "unknown");
+check("sensor.example_org_http", "200");
+check("sensor.example_org_response_time", "140", { unit_of_measurement: "ms" });
+check("sensor.home_example_io_a", "203.0.113.40");
+check("binary_sensor.home_example_io", "off", { device_class: "connectivity", friendly_name: "home.example.io" }, 12 * 6e4);
 
 export const iso_in = iso;

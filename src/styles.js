@@ -111,8 +111,23 @@ export const FULL_STYLE = `
   .item .detail.err { color: var(--cc-crit); }
   .item.dns .ico { width: 24px; height: 24px; }
   .item.dns .ico .icon { width: 14px; height: 14px; }
+  /* A checked domain: name over its pills, the time left over its registrar (or auto-renew off, or down for). */
+  .item.checked { padding: 8px 0; }
+  .item.checked .main { gap: 4px; }
+  .item .rside { flex: none; max-width: 45%; text-align: right; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .item .rside .exp { font-size: 13px; font-weight: 700; color: var(--c); white-space: nowrap; }
+  .item.idle .rside .exp { color: var(--secondary-text-color); }
+  .item .rside .sub { font-size: 11px; }
   .item.dns .value { flex: none; font-size: 12px; color: var(--secondary-text-color); font-family: var(--code-font-family, monospace); }
   .empty { font-size: 13px; color: var(--secondary-text-color); padding: 4px 0; }
+  /* A domain's checks: pills for its DNS records and its answer; its figures in tiles over the rows. */
+  .chks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chk { font-size: 11px; font-weight: 600; line-height: 16px; padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+         color: color-mix(in srgb, var(--c) 82%, var(--primary-text-color)); background: color-mix(in srgb, var(--c) 13%, transparent); }
+  .dtiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 0 0 12px; }
+  .dtile { padding: 7px 10px; border-radius: 10px; min-width: 0; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .dtile .k { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dtile .v { font-size: 15px; font-weight: 700; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
 
 export const MINI_STYLE = `
