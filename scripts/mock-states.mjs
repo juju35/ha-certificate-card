@@ -59,4 +59,22 @@ const whois = (domain, days, registrar) => {
 whois("example.org", 210.4, "Example Registrar");
 whois("example.net", 25.6, "Registrar Corp");
 
+// Checks of the domains (`domains`): their records (template sensors holding the answer, or nothing), whether they
+// answer (an HTTP code, a connectivity binary sensor) and their response time in ms. home.example.io has no Whois and
+// stopped answering 12 minutes ago.
+const check = (entity_id, state, attributes = {}, ago = 0) => {
+  entities[entity_id] = { entity_id, platform: "template", device_id: null, translation_key: null };
+  states[entity_id] = { entity_id, state: String(state), attributes, last_changed: new Date(NOW - ago).toISOString() };
+};
+check("sensor.example_net_a", "203.0.113.30");
+check("sensor.example_net_mx", "mx.example.net");
+check("sensor.example_net_http", "200");
+check("sensor.example_net_response_time", "84", { unit_of_measurement: "ms" });
+check("sensor.example_org_a", "203.0.113.31");
+check("sensor.example_org_mx", "unknown");
+check("sensor.example_org_http", "200");
+check("sensor.example_org_response_time", "140", { unit_of_measurement: "ms" });
+check("sensor.home_example_io_a", "203.0.113.40");
+check("binary_sensor.home_example_io", "off", { device_class: "connectivity", friendly_name: "home.example.io" }, 12 * 6e4);
+
 export const iso_in = iso;
