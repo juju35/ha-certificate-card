@@ -69,6 +69,7 @@ export const domainItems = (config) =>
         .filter(Boolean),
       answer: typeof d.answer === "string" ? d.answer : null,
       response_time: typeof d.response_time === "string" ? d.response_time : null,
+      auto_renew: typeof d.auto_renew === "boolean" ? d.auto_renew : null,
     }));
 
 // The host an entity watches: its device's name (a DNS IP, Ping or Whois device is named after its host), else its
@@ -127,11 +128,18 @@ export const withChecks = (hass, item, d) => {
     records: d?.records?.length ? d.records : auto.records,
     answer: d?.answer ?? auto.answer,
     response_time: d?.response_time ?? null,
+    auto_renew: d?.auto_renew ?? null,
   };
 };
 
 // The entities of a domain row besides its expiry: what the render depends on.
 export const domainEntities = (d) => [...(d.records || []).map((r) => r.entity), d.answer, d.response_time].filter(Boolean);
+
+// The DNS checks minus the records already shown on a domain's row.
+export const withoutDomainRecords = (dns, domains) => {
+  const used = new Set(domains.flatMap((d) => (d.records || []).map((r) => r.entity)));
+  return dns.filter((i) => !used.has(i.entity));
+};
 
 // The DNS checks: `dns_entities` when set, else every DNS IP sensor.
 export const findDns = (hass, config = {}) => {
@@ -229,7 +237,18 @@ export const domainInfo = (hass, item, info) => {
   let cls = info.kind === "unchecked" ? (records.length || answer ? "ok" : "idle") : info.cls;
   if (missing.length && rank[cls] < rank.warn) cls = "warn";
   if (answer && !answer.up) cls = "crit";
-  return { ...info, cls, domain: item.domain, records, missing: [...new Set(missing)], answer, checked: records.length > 0 || !!answer };
+  // expCls: the colour of the expiry alone (the icon and the days left), whatever the checks say.
+  return {
+    ...info,
+    cls,
+    expCls: info.kind === "unchecked" ? "idle" : info.cls,
+    domain: item.domain,
+    records,
+    missing: [...new Set(missing)],
+    answer,
+    autoRenew: item.auto_renew ?? null,
+    checked: records.length > 0 || !!answer,
+  };
 };
 
 // Soonest expiry first; certificates with no date (unavailable, unknown) last, by name.
@@ -259,11 +278,11 @@ export const summary = (certs, dns) => {
   if (expired) return pick(expired, "crit", "expired");
   const invalid = first((c) => c.kind === "invalid");
   if (invalid) return pick(invalid, "crit", "invalid");
-  // A domain that does not answer, before what expires soon; then one missing a record.
+  // What expires soon (a domain name to renew), then a domain that does not answer, then one missing a record.
+  const soon = first((c) => c.kind === "expiring");
+  if (soon) return pick(soon, soon.cls, soon.type === "domain" ? "renew_soon" : "expiring");
   const down = first((c) => c.answer && !c.answer.up);
   if (down) return pick(down, "crit", "site_down");
-  const soon = first((c) => c.kind === "expiring");
-  if (soon) return pick(soon, soon.cls, "expiring");
   const noRecord = first((c) => c.missing?.length);
   if (noRecord) return pick(noRecord, "warn", "dns_issue");
   const dnsBad = dns.find((d) => d.cls === "crit");
@@ -321,7 +340,7 @@ export const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(
 
 // The picture shown for a status key of summary().
 export const sceneKind = (key) =>
-  ({ all_valid: "valid", all_ok: "valid", expiring: "expiring", dns_issue: "expiring", expired: "expired", invalid: "expired", site_down: "expired" })[key] ?? "idle";
+  ({ all_valid: "valid", all_ok: "valid", expiring: "expiring", renew_soon: "expiring", dns_issue: "expiring", expired: "expired", invalid: "expired", site_down: "expired" })[key] ?? "idle";
 
 // The whole picture; `uid` keeps each card's clip paths apart on a page with several cards.
 export const certSceneSvg = (kind, uid) => {

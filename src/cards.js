@@ -2,8 +2,8 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS } from "./core.js";
-import { BAR_DAYS, DAY, DOMAIN_BAR_DAYS, esc, fmtDate, fmtFor, fmtLang, fmtLeft, fmtWhen, isOutside, morph, now, sameSig, svgIcon, t, textWidth, watchOutside } from "./helpers.js";
-import { SCENE_STYLE, certInfo, certSceneSvg, dnsInfo, domainEntities, findCerts, findDns, findDomains, isNight, opt, problem, sceneKind, sortCerts, summary } from "./entities.js";
+import { BAR_DAYS, DAY, DOMAIN_BAR_DAYS, esc, fmtDate, fmtFor, fmtLang, fmtLeft, fmtLong, fmtWhen, isOutside, morph, now, sameSig, svgIcon, t, textWidth, watchOutside } from "./helpers.js";
+import { SCENE_STYLE, certInfo, certSceneSvg, dnsInfo, domainEntities, findCerts, findDns, findDomains, isNight, opt, problem, sceneKind, sortCerts, summary, withoutDomainRecords } from "./entities.js";
 import { BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
 export let certUid = 0;
@@ -126,8 +126,10 @@ export class CertificateBase extends HTMLElement {
     const at = now();
     const info = (list) => sortCerts(list.map((i) => certInfo(this._hass, this._config, i, at)));
     const certs = info(findCerts(this._hass, this._config));
-    const domains = info(findDomains(this._hass, this._config));
-    const dns = findDns(this._hass, this._config).map((i) => dnsInfo(this._hass, i));
+    const found = findDomains(this._hass, this._config);
+    const domains = info(found);
+    // A DNS IP sensor shown on a domain's row is not listed again under the DNS checks.
+    const dns = withoutDomainRecords(findDns(this._hass, this._config), found).map((i) => dnsInfo(this._hass, i));
     return { certs, domains, all: sortCerts([...certs, ...domains]), dns, at };
   }
 
@@ -246,7 +248,7 @@ export class CertificateBase extends HTMLElement {
     const whois = certs.length > 0 && certs.every((c) => c.type === "domain");
     const brand = `<span class="brand ${whois ? "whois" : "cert"}" title="${whois ? "Whois" : "Certificate Expiry"}">${svgIcon(whois ? ICONS.web : ICONS.certificate)}</span>`;
     const logo = `<div class="logo ${st.cls}" aria-hidden="true">${svgIcon(ICONS.certificate)}${brand}</div>`;
-    const name = `<div class="name">${esc(this._config.title || this._t("certificates"))}</div>`;
+    const name = `<div class="name">${esc(this._config.title || this._t(whois ? "domains" : "certificates"))}</div>`;
     const chip = `<span class="chip ${st.cls}${st.entity ? " clickable" : ""}"${st.entity ? ` role="button" tabindex="0" data-entity="${esc(st.entity)}"` : ""} title="${label}" aria-label="${label}"><span class="dot"></span><span class="chip-label">${label}</span></span>`;
     // The status pill right after the title, the subtitle under them.
     const lines = `<div class="trow">${name}${chip}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}`;
@@ -349,7 +351,7 @@ export class CertificateCard extends CertificateBase {
 
   // One certificate or domain name row: its expiry (or error), a bar and the days left. A domain name adds its
   // registrar.
-  _expiryRow(x, at) {
+  _expiryRow(x, at, checked = false) {
     const c = this._config;
     const loc = this._loc();
     let detail = "";
@@ -364,14 +366,34 @@ export class CertificateCard extends CertificateBase {
     } else {
       detail = this._t(`state_${x.kind}`);
     }
+    if (x.type === "domain" && checked) return this._domainRow(x, at, detail, err);
     if (x.registrar) detail += ` · ${x.registrar}`;
-    if (x.answer && !x.answer.up && x.answer.since) detail += ` · ${this._t("down_for", { d: fmtFor(at - x.answer.since, loc) })}`;
     const domain = x.type === "domain";
     const icon = domain ? ICONS.web : x.cls === "crit" ? ICONS.lockAlert : x.cls === "warn" ? ICONS.sand : ICONS.lock;
     return `<div class="item ${domain ? "domain" : "cert"} clickable ${x.cls}" role="button" tabindex="0" data-key="${esc(x.entity)}" data-entity="${esc(x.entity)}" aria-label="${esc(`${x.name}: ${detail}`)}">
         <div class="ico">${svgIcon(icon)}</div>
-        <div class="main"><div class="title">${esc(x.name)}</div><div class="detail${err ? " err" : ""}">${esc(detail)}</div>${domain ? this._checks(x) : ""}${x.kind === "unchecked" ? "" : this._bar(x)}</div>
+        <div class="main"><div class="title">${esc(x.name)}</div><div class="detail${err ? " err" : ""}">${esc(detail)}</div>${x.kind === "unchecked" ? "" : this._bar(x)}</div>
         ${this._badge(x)}
+      </div>`;
+  }
+
+  // A domain row once the domains have checks: its name over the pills of its checks, and on the right the time left
+  // (in the colour of the expiry) over one line: how long it has been down, else auto-renew off, else the registrar.
+  // The expiry date stays in the tooltip.
+  _domainRow(x, at, detail, err) {
+    const loc = this._loc();
+    let sub = "";
+    if (x.answer && !x.answer.up && x.answer.since) sub = this._t("down_for", { d: fmtFor(at - x.answer.since, loc) });
+    else if (x.autoRenew === false) sub = this._t("auto_renew_off");
+    else if (x.registrar) sub = x.registrar;
+    const cls = x.expCls ?? x.cls;
+    const left = x.kind === "unchecked" ? "—" : x.kind === "expired" || x.kind === "invalid" ? this._t(x.kind) : x.left !== null ? fmtLong(x.left, loc) : this._t(`state_${x.kind}`);
+    const pills = this._checks(x);
+    const label = [x.name, detail, left, sub].filter(Boolean).join(" · ");
+    return `<div class="item domain checked clickable ${cls}" role="button" tabindex="0" data-key="${esc(x.entity ?? x.domain)}" data-entity="${esc(x.entity ?? "")}" title="${esc(detail)}" aria-label="${esc(label)}">
+        <div class="ico">${svgIcon(ICONS.web)}</div>
+        <div class="main"><div class="title">${esc(x.name)}</div>${pills || `<div class="detail${err ? " err" : ""}">${esc(detail)}</div>`}</div>
+        <div class="rside"><div class="exp">${esc(left)}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>
       </div>`;
   }
 
@@ -405,7 +427,7 @@ export class CertificateCard extends CertificateBase {
     const tiles = [];
     if (answered.length) tiles.push(tile(this._t("answering"), this._t("n_of", { a: up, b: answered.length }), up === answered.length ? "ok" : "crit"));
     if (withDns.length) tiles.push(tile(this._t("dns_short"), bad ? this._t("dns_to_check", { n: bad }) : this._t("all_good"), bad ? "warn" : "ok"));
-    if (next) tiles.push(tile(this._t("next_expiry_tile"), fmtLeft(next.left, this._loc()), next.cls));
+    if (next) tiles.push(tile(this._t("next_expiry_tile"), fmtLong(next.left, this._loc()), next.expCls ?? next.cls));
     return `<div class="dtiles">${tiles.join("")}</div>`;
   }
 
@@ -421,10 +443,13 @@ export class CertificateCard extends CertificateBase {
     const shown = this._config.only_problems ? domains.filter(problem) : domains;
     if (!shown.length) return "";
     const ok = domains.filter((d) => d.cls === "ok").length;
+    // With checks, the rows of the mock-up: the figures over them, sorted by expiry (said on the right of the title).
+    const checked = domains.some((d) => d.checked);
+    const right = checked ? `<span class="count">${esc(this._t("by_expiry"))}</span>` : `<span class="count">${ok}/${domains.length}</span>`;
     return `<div>
-      <div class="section-title">${svgIcon(ICONS.web)}${esc(this._t("domains"))}<span class="count">${ok}/${domains.length}</span></div>
-      ${this._domainTiles(domains, at)}
-      <div class="list domains">${shown.map((x) => this._expiryRow(x, at)).join("")}</div>
+      ${checked ? this._domainTiles(domains, at) : ""}
+      <div class="section-title">${svgIcon(ICONS.web)}${esc(this._t("domains"))}${right}</div>
+      <div class="list domains">${shown.map((x) => this._expiryRow(x, at, checked)).join("")}</div>
     </div>`;
   }
 
