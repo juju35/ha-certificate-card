@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 - 2026-12-20
+
+### Features
+- **Domain availability**: the *Domain names* section now tells whether each domain is healthy, not only when it expires. A domain can carry its checks (`domains`, YAML): its DNS records (*DNS ok*, or *MX missing* in orange), whether it answers (the HTTP code or *Up* with the response time, *No answer* in red with *down for 12 min*). The section opens with *Answering*, *DNS* and *Next expiry* tiles; a domain with no Whois entry gets a row of its own; a domain not answering turns the header to *Site down*. Without `domains`, the DNS IP sensors of a domain and a Ping or Uptime Kuma sensor of the domain or its `www.` are used by themselves.
+
 ## 1.3.6 - 2026-12-12
 
 ### Fixes

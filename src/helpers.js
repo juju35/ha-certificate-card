@@ -73,6 +73,18 @@ export const fmtWhen = (ms, loc) => {
   }
 };
 
+// A duration, compact: "12 min", "3 h", "2 d".
+export const fmtFor = (ms, loc) => {
+  const abs = Math.max(0, ms);
+  const [unit, size] = abs >= DAY ? ["day", DAY] : abs >= HOUR ? ["hour", HOUR] : ["minute", 6e4];
+  const v = Math.max(1, Math.floor(abs / size));
+  try {
+    return new Intl.NumberFormat(loc, { style: "unit", unit, unitDisplay: "short" }).format(v);
+  } catch (_err) {
+    return `${v} ${unit}`;
+  }
+};
+
 export const fmtDate = (ms, loc, timeZone) => {
   try {
     return new Intl.DateTimeFormat(loc, { dateStyle: "medium", ...(timeZone ? { timeZone } : {}) }).format(new Date(ms));

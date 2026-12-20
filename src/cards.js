@@ -2,8 +2,8 @@
 // Cards
 // ---------------------------------------------------------------------------
 import { ICONS } from "./core.js";
-import { BAR_DAYS, DAY, DOMAIN_BAR_DAYS, esc, fmtDate, fmtLang, fmtLeft, fmtWhen, isOutside, morph, now, sameSig, svgIcon, t, textWidth, watchOutside } from "./helpers.js";
-import { SCENE_STYLE, certInfo, certSceneSvg, dnsInfo, findCerts, findDns, findDomains, isNight, opt, problem, sceneKind, sortCerts, summary } from "./entities.js";
+import { BAR_DAYS, DAY, DOMAIN_BAR_DAYS, esc, fmtDate, fmtFor, fmtLang, fmtLeft, fmtWhen, isOutside, morph, now, sameSig, svgIcon, t, textWidth, watchOutside } from "./helpers.js";
+import { SCENE_STYLE, certInfo, certSceneSvg, dnsInfo, domainEntities, findCerts, findDns, findDomains, isNight, opt, problem, sceneKind, sortCerts, summary } from "./entities.js";
 import { BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
 export let certUid = 0;
@@ -137,6 +137,8 @@ export class CertificateBase extends HTMLElement {
     // The theme picks the day or night picture of the header.
     const sig = [h.entities, h.devices, h.language, h.locale?.language, Math.floor(now() / 6e4), h.themes?.darkMode];
     for (const i of [...findCerts(h, this._config), ...findDomains(h, this._config), ...findDns(h, this._config)]) sig.push(h.states?.[i.entity]);
+    // A domain's records and answer too.
+    for (const d of findDomains(h, this._config)) for (const id of domainEntities(d)) sig.push(h.states?.[id]);
     return sig;
   }
 
@@ -279,6 +281,7 @@ export class CertificateBase extends HTMLElement {
 
   // Days left of a certificate, as a badge: "12d", "Expired", "Invalid", or its state.
   _badge(c) {
+    if (c.kind === "unchecked") return `<span class="left idle">—</span>`;
     const text =
       c.kind === "expired" || c.kind === "invalid" ? this._t(c.kind) : c.left !== null ? fmtLeft(c.left, this._loc()) : this._t(`state_${c.kind}`);
     return `<span class="left ${c.cls}">${esc(text)}</span>`;
@@ -362,13 +365,48 @@ export class CertificateCard extends CertificateBase {
       detail = this._t(`state_${x.kind}`);
     }
     if (x.registrar) detail += ` · ${x.registrar}`;
+    if (x.answer && !x.answer.up && x.answer.since) detail += ` · ${this._t("down_for", { d: fmtFor(at - x.answer.since, loc) })}`;
     const domain = x.type === "domain";
     const icon = domain ? ICONS.web : x.cls === "crit" ? ICONS.lockAlert : x.cls === "warn" ? ICONS.sand : ICONS.lock;
     return `<div class="item ${domain ? "domain" : "cert"} clickable ${x.cls}" role="button" tabindex="0" data-key="${esc(x.entity)}" data-entity="${esc(x.entity)}" aria-label="${esc(`${x.name}: ${detail}`)}">
         <div class="ico">${svgIcon(icon)}</div>
-        <div class="main"><div class="title">${esc(x.name)}</div><div class="detail${err ? " err" : ""}">${esc(detail)}</div>${this._bar(x)}</div>
+        <div class="main"><div class="title">${esc(x.name)}</div><div class="detail${err ? " err" : ""}">${esc(detail)}</div>${domain ? this._checks(x) : ""}${x.kind === "unchecked" ? "" : this._bar(x)}</div>
         ${this._badge(x)}
       </div>`;
+  }
+
+  // A domain's checks as pills: its DNS records (all there, or the types missing) and its answer (the HTTP code or
+  // Up, with the response time; No answer).
+  _checks(x) {
+    const pills = [];
+    if (x.records?.length) {
+      const miss = x.missing.length;
+      const label = miss ? this._t("record_missing", { type: x.missing.join(", ") }) : this._t("dns_ok");
+      pills.push(`<span class="chk ${miss ? "warn" : "ok"}">${esc(label)}</span>`);
+    }
+    if (x.answer) {
+      const a = x.answer;
+      const what = a.up ? (a.code ? String(a.code) : this._t("up")) : a.code ? String(a.code) : this._t("no_answer");
+      const label = a.ms != null ? `${what} · ${a.ms} ms` : what;
+      pills.push(`<span class="chk ${a.up ? "ok" : "crit"}">${esc(label)}</span>`);
+    }
+    return pills.length ? `<div class="chks">${pills.join("")}</div>` : "";
+  }
+
+  // The domains' figures, over their rows: how many answer, the DNS records, the next expiry (only with checks).
+  _domainTiles(domains, at) {
+    if (!domains.some((d) => d.checked)) return "";
+    const tile = (label, value, cls) => `<div class="dtile ${cls}"><div class="k">${esc(label)}</div><div class="v">${esc(value)}</div></div>`;
+    const answered = domains.filter((d) => d.answer);
+    const up = answered.filter((d) => d.answer.up).length;
+    const withDns = domains.filter((d) => d.records?.length);
+    const bad = withDns.filter((d) => d.missing.length).length;
+    const next = domains.find((d) => d.left !== null && d.left > 0);
+    const tiles = [];
+    if (answered.length) tiles.push(tile(this._t("answering"), this._t("n_of", { a: up, b: answered.length }), up === answered.length ? "ok" : "crit"));
+    if (withDns.length) tiles.push(tile(this._t("dns_short"), bad ? this._t("dns_to_check", { n: bad }) : this._t("all_good"), bad ? "warn" : "ok"));
+    if (next) tiles.push(tile(this._t("next_expiry_tile"), fmtLeft(next.left, this._loc()), next.cls));
+    return `<div class="dtiles">${tiles.join("")}</div>`;
   }
 
   _certList(certs, at) {
@@ -385,6 +423,7 @@ export class CertificateCard extends CertificateBase {
     const ok = domains.filter((d) => d.cls === "ok").length;
     return `<div>
       <div class="section-title">${svgIcon(ICONS.web)}${esc(this._t("domains"))}<span class="count">${ok}/${domains.length}</span></div>
+      ${this._domainTiles(domains, at)}
       <div class="list domains">${shown.map((x) => this._expiryRow(x, at)).join("")}</div>
     </div>`;
   }

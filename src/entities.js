@@ -53,6 +53,45 @@ export const isWhoisExpiry = (hass, id) => {
   const tk = hass.entities?.[id]?.translation_key;
   return tk ? tk === "days_until_expiration" : hass.states?.[id]?.attributes?.unit_of_measurement === "d";
 };
+// `domains` (YAML): a domain name with its checks — `domain`, its Whois sensor (`entity`, else the Whois row of that
+// name), `records` (entity ids or { entity, type }: a DNS IP sensor, a sensor holding a record), `answer` (a binary
+// sensor, or a sensor holding an HTTP code or up / down) and `response_time` (a sensor in ms or s). A domain with no
+// Whois sensor is listed all the same.
+export const domainItems = (config) =>
+  (Array.isArray(config?.domains) ? config.domains : [])
+    .filter((d) => d && typeof d === "object" && (typeof d.domain === "string" || typeof d.entity === "string"))
+    .map((d) => ({
+      domain: typeof d.domain === "string" ? d.domain.trim().toLowerCase() : null,
+      entity: typeof d.entity === "string" ? d.entity : null,
+      name: typeof d.name === "string" ? d.name : undefined,
+      records: (Array.isArray(d.records) ? d.records : d.records ? [d.records] : [])
+        .map((r) => (typeof r === "string" ? { entity: r } : r && typeof r.entity === "string" ? { entity: r.entity, type: typeof r.type === "string" ? r.type : undefined } : null))
+        .filter(Boolean),
+      answer: typeof d.answer === "string" ? d.answer : null,
+      response_time: typeof d.response_time === "string" ? d.response_time : null,
+    }));
+
+// The host an entity watches: its device's name (a DNS IP, Ping or Whois device is named after its host), else its
+// friendly name's first word, in lower case.
+export const hostOf = (hass, id) => {
+  const reg = hass?.entities?.[id];
+  const dev = reg?.device_id ? hass.devices?.[reg.device_id] : null;
+  const name = dev?.name_by_user || dev?.name || hass?.states?.[id]?.attributes?.friendly_name || "";
+  return String(name).trim().split(/\s+/)[0].toLowerCase();
+};
+
+// Checks found by themselves for a domain without `records` / `answer`: its DNS IP sensors (the domain itself), and
+// a Ping or Uptime Kuma binary sensor of the domain or its www.
+export const autoChecks = (hass, domain) => {
+  if (!domain) return { records: [], answer: null };
+  const records = byPlatform(hass, "dnsip", "sensor")
+    .filter((id) => hostOf(hass, id) === domain)
+    .map((entity) => ({ entity }));
+  const answer =
+    ["ping", "uptime_kuma"].flatMap((p) => byPlatform(hass, p, "binary_sensor")).find((id) => [domain, `www.${domain}`].includes(hostOf(hass, id))) ?? null;
+  return { records, answer };
+};
+
 export const findDomains = (hass, config = {}) => {
   if (config.show_domains === false) return [];
   const exclude = new Set(Array.isArray(config.exclude) ? config.exclude : []);
@@ -61,8 +100,38 @@ export const findDomains = (hass, config = {}) => {
     list = byPlatform(hass, "whois", "sensor")
       .filter((id) => isWhoisExpiry(hass, id))
       .map((entity) => ({ entity }));
-  return list.filter((i) => !exclude.has(i.entity)).map((i) => ({ ...i, type: "domain" }));
+  const extra = domainItems(config);
+  const used = new Set();
+  const out = list
+    .filter((i) => !exclude.has(i.entity))
+    .map((i) => {
+      const domain = nameOf(hass, i).toLowerCase();
+      const k = extra.findIndex((d, n) => !used.has(n) && (d.entity === i.entity || (!d.entity && d.domain === domain)));
+      const d = k >= 0 ? extra[k] : null;
+      if (d) used.add(k);
+      return withChecks(hass, { ...i, name: i.name ?? d?.name, type: "domain", domain: d?.domain || domain }, d);
+    });
+  // The `domains` with no Whois row: a row of their own, its expiry from `entity` when it has one.
+  extra.forEach((d, n) => {
+    if (used.has(n) || (d.entity && exclude.has(d.entity))) return;
+    out.push(withChecks(hass, { entity: d.entity, name: d.name ?? d.domain ?? undefined, type: "domain", domain: d.domain }, d));
+  });
+  return out;
 };
+
+// A domain row's checks: those of `domains`, else the ones found by themselves.
+export const withChecks = (hass, item, d) => {
+  const auto = autoChecks(hass, item.domain);
+  return {
+    ...item,
+    records: d?.records?.length ? d.records : auto.records,
+    answer: d?.answer ?? auto.answer,
+    response_time: d?.response_time ?? null,
+  };
+};
+
+// The entities of a domain row besides its expiry: what the render depends on.
+export const domainEntities = (d) => [...(d.records || []).map((r) => r.entity), d.answer, d.response_time].filter(Boolean);
 
 // The DNS checks: `dns_entities` when set, else every DNS IP sensor.
 export const findDns = (hass, config = {}) => {
@@ -92,8 +161,14 @@ export const parseDate = (v) => (typeof v === "string" && v ? Date.parse(/[zZ]|[
 // registrar }. A timestamp sensor gives the expiry date; a numeric sensor (Whois, an older "days left" sensor) the days
 // left, or the exact date when it carries it (`expires`).
 export const certInfo = (hass, config, item, at = now()) => {
-  const s = hass?.states?.[item.entity];
-  const base = { entity: item.entity, name: nameOf(hass, item), type: item.type || "cert", expiry: null, left: null, error: null, registrar: null };
+  const info = expiryInfo(hass, config, item, at);
+  return item.type === "domain" ? domainInfo(hass, item, info, at) : info;
+};
+export const expiryInfo = (hass, config, item, at) => {
+  const s = item.entity ? hass?.states?.[item.entity] : null;
+  const base = { entity: item.entity, name: item.entity ? nameOf(hass, item) : item.name || item.domain || "", type: item.type || "cert", expiry: null, left: null, error: null, registrar: null };
+  // A domain of `domains` with no Whois sensor: no expiry, its checks only.
+  if (!item.entity) return { ...base, cls: "idle", kind: "unchecked" };
   if (!s || OFF.has(s.state)) return { ...base, cls: "idle", kind: s?.state === "unknown" ? "unknown" : "unavailable" };
   const a = s.attributes || {};
   let expiry = Date.parse(s.state);
@@ -111,6 +186,50 @@ export const certInfo = (hass, config, item, at = now()) => {
   if (left < crit * DAY) return { ...info, cls: "crit", kind: "expiring" };
   if (left < warn * DAY) return { ...info, cls: "warn", kind: "expiring" };
   return { ...info, cls: "ok", kind: "valid" };
+};
+
+// One record of a domain: resolved (ok) or missing (crit), with its type (A, AAAA, MX…: given, the DNS IP sensor's
+// query type, or A / AAAA from its name).
+export const recordInfo = (hass, r) => {
+  const d = dnsInfo(hass, r);
+  const a = hass?.states?.[r.entity]?.attributes || {};
+  const type = r.type || (typeof a.querytype === "string" && a.querytype) || (/ipv6|aaaa/i.test(`${r.entity} ${a.friendly_name || ""}`) ? "AAAA" : "A");
+  return { entity: r.entity, type: String(type).toUpperCase(), cls: d.cls };
+};
+
+// Whether the domain answers: a binary sensor (on: up), or a sensor holding an HTTP code (2xx, 3xx: up) or up / down;
+// its response time (ms; a sensor in s is converted), and since when it is down.
+export const answerInfo = (hass, item) => {
+  const s = item.answer ? hass?.states?.[item.answer] : null;
+  if (!s || OFF.has(s.state)) return null;
+  const st = String(s.state).toLowerCase();
+  let up = null;
+  let code = null;
+  if (item.answer.startsWith("binary_sensor.")) up = st === "on" ? true : st === "off" ? false : null;
+  else if (/^\d{3}$/.test(st)) {
+    code = Number(st);
+    up = code >= 200 && code < 400;
+  } else if (["up", "online", "ok", "connected"].includes(st)) up = true;
+  else if (["down", "offline", "error", "disconnected", "unreachable"].includes(st)) up = false;
+  if (up === null) return null;
+  const t = item.response_time ? hass.states?.[item.response_time] : null;
+  let ms = t && !OFF.has(t.state) ? Number.parseFloat(t.state) : Number.parseFloat(s.attributes?.round_trip_time_avg);
+  if (t && /^s$/i.test(t.attributes?.unit_of_measurement || "")) ms *= 1000;
+  const since = Date.parse(s.last_changed);
+  return { up, code, ms: up && Number.isFinite(ms) ? Math.round(ms) : null, since: !up && Number.isFinite(since) ? since : null };
+};
+
+// A domain's row: its expiry (`info`) and its checks. A missing record turns it orange, no answer red; with no expiry
+// and no check it stays grey.
+export const domainInfo = (hass, item, info) => {
+  const records = (item.records || []).map((r) => recordInfo(hass, r)).filter((r) => r.cls !== "idle");
+  const answer = answerInfo(hass, item);
+  const missing = records.filter((r) => r.cls === "crit").map((r) => r.type);
+  const rank = { idle: 0, ok: 1, warn: 2, crit: 3 };
+  let cls = info.kind === "unchecked" ? (records.length || answer ? "ok" : "idle") : info.cls;
+  if (missing.length && rank[cls] < rank.warn) cls = "warn";
+  if (answer && !answer.up) cls = "crit";
+  return { ...info, cls, domain: item.domain, records, missing: [...new Set(missing)], answer, checked: records.length > 0 || !!answer };
 };
 
 // Soonest expiry first; certificates with no date (unavailable, unknown) last, by name.
@@ -140,12 +259,19 @@ export const summary = (certs, dns) => {
   if (expired) return pick(expired, "crit", "expired");
   const invalid = first((c) => c.kind === "invalid");
   if (invalid) return pick(invalid, "crit", "invalid");
+  // A domain that does not answer, before what expires soon; then one missing a record.
+  const down = first((c) => c.answer && !c.answer.up);
+  if (down) return pick(down, "crit", "site_down");
   const soon = first((c) => c.kind === "expiring");
   if (soon) return pick(soon, soon.cls, "expiring");
+  const noRecord = first((c) => c.missing?.length);
+  if (noRecord) return pick(noRecord, "warn", "dns_issue");
   const dnsBad = dns.find((d) => d.cls === "crit");
   if (dnsBad) return { cls: "warn", key: "dns_issue", entity: dnsBad.entity };
   const valid = first((c) => c.kind === "valid");
   if (valid) return pick(valid, "ok", "all_valid");
+  const answering = first((c) => c.answer?.up);
+  if (answering) return pick(answering, "ok", "all_ok");
   // DNS checks only: all answering.
   if (!certs.length && dns.length && dns.every((d) => d.cls === "ok")) return { cls: "ok", key: "all_ok", entity: dns[0].entity };
   const allUnknown = certs.length > 0 && certs.every((c) => c.kind === "unknown");
@@ -195,7 +321,7 @@ export const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(
 
 // The picture shown for a status key of summary().
 export const sceneKind = (key) =>
-  ({ all_valid: "valid", all_ok: "valid", expiring: "expiring", dns_issue: "expiring", expired: "expired", invalid: "expired" })[key] ?? "idle";
+  ({ all_valid: "valid", all_ok: "valid", expiring: "expiring", dns_issue: "expiring", expired: "expired", invalid: "expired", site_down: "expired" })[key] ?? "idle";
 
 // The whole picture; `uid` keeps each card's clip paths apart on a page with several cards.
 export const certSceneSvg = (kind, uid) => {

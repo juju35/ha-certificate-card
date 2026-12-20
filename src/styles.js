@@ -113,6 +113,14 @@ export const FULL_STYLE = `
   .item.dns .ico .icon { width: 14px; height: 14px; }
   .item.dns .value { flex: none; font-size: 12px; color: var(--secondary-text-color); font-family: var(--code-font-family, monospace); }
   .empty { font-size: 13px; color: var(--secondary-text-color); padding: 4px 0; }
+  /* A domain's checks: pills for its DNS records and its answer; its figures in tiles over the rows. */
+  .chks { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chk { font-size: 11px; font-weight: 600; line-height: 16px; padding: 1px 7px; border-radius: 999px; white-space: nowrap;
+         color: color-mix(in srgb, var(--c) 82%, var(--primary-text-color)); background: color-mix(in srgb, var(--c) 13%, transparent); }
+  .dtiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 2px 0 6px; }
+  .dtile { padding: 6px 8px; border-radius: 10px; min-width: 0; background: var(--secondary-background-color, rgba(127,127,127,.08)); }
+  .dtile .k { font-size: 11px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dtile .v { font-size: 15px; font-weight: 600; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 `;
 
 export const MINI_STYLE = `
