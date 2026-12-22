@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import { ICONS } from "./core.js";
 import { BAR_DAYS, DAY, DOMAIN_BAR_DAYS, esc, fmtDate, fmtFor, fmtLang, fmtLeft, fmtLong, fmtWhen, isOutside, morph, now, sameSig, svgIcon, t, textWidth, watchOutside } from "./helpers.js";
-import { SCENE_STYLE, certInfo, certSceneSvg, dnsInfo, domainEntities, findCerts, findDns, findDomains, isNight, opt, problem, sceneKind, sortCerts, summary, withoutDomainRecords } from "./entities.js";
+import { SCENE_STYLE, certInfo, certSceneSvg, dnsInfo, domainEntities, findCerts, findDns, findDomains, fitScene, isNight, opt, problem, sceneKind, sortCerts, summary, withoutDomainRecords } from "./entities.js";
 import { BASE_STYLE, FULL_STYLE, MINI_STYLE, MOTION_STYLE } from "./styles.js";
 
 export let certUid = 0;
@@ -213,6 +213,7 @@ export class CertificateBase extends HTMLElement {
         else s.removeAttribute("title");
       }
     }
+    fitScene(this.shadowRoot, ".htext :is(.name, .sub, .chip)", 0.6);
   }
 
   _onClick(ev) {

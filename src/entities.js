@@ -300,14 +300,14 @@ export const summary = (certs, dns) => {
 export const problem = (c) => c.cls === "crit" || c.cls === "warn";
 
 // ---------------------------------------------------------------------------
-// Illustrated header: a certificate framed on the wall and a padlock on the desk, at the right of a 90 px banner
-// (a 200 × 80 picture above a 10 px desk strip, edge to edge). The left of the banner is plain wall: the icon, the
-// title and the status sit there. The picture follows the overall status (the padlock and the icon take its colour:
+// Illustrated header: a notary's office, framed certificates over a desk with a padlock, at the right of a 90 px banner
+// (a 230 × 80 picture above a 10 px floor strip, edge to edge). The left of the banner is plain wall: the icon, the
+// title and the status sit there, and the picture fades in after them (fitScene). The picture follows the overall status (the padlock and the icon take its colour:
 // green, amber, red or grey):
-// - valid: gold seal, sparkles;
-// - expiring (expiring soon, DNS issue): an hourglass on the desk, its sand running;
-// - expired (expired, invalid): the padlock open, the certificate askew with a red stamp on it;
-// - idle (unknown, unavailable): grey padlock and seal, nothing moves.
+// - valid: green seals, sparkles;
+// - expiring (expiring soon, DNS issue): an amber seal, an hourglass on the desk, its sand running;
+// - expired (expired, invalid): the padlock open, the certificate askew with a red seal and stamp on it;
+// - idle (unknown, unavailable): grey padlock and seals, nothing moves.
 // ---------------------------------------------------------------------------
 
 export const DEFAULTS = { illustration: true, illustration_theme: "auto" };
@@ -327,7 +327,7 @@ export const sparkle = (x, y, r, cls) =>
   `<path class="cc-spark ${cls}" d="M${x} ${y - r}L${x + r * 0.28} ${y - r * 0.28}L${x + r} ${y}L${x + r * 0.28} ${y + r * 0.28}L${x} ${y + r}L${x - r * 0.28} ${y + r * 0.28}L${x - r} ${y}L${x - r * 0.28} ${y - r * 0.28}Z"/>`;
 
 // The hourglass standing on the desk (expiring soon): sand running from the top bulb to the bottom one.
-export const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(183 80) scale(1.3)">
+export const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(317 62) scale(1.1)">
     <clipPath id="cc-top-${uid}"><path d="M-5 -21H5L0.6 -12.2H-0.6Z"/></clipPath>
     <clipPath id="cc-bot-${uid}"><path d="M-0.6 -11.8H0.6L5 -3H-5Z"/></clipPath>
     <path class="cc-glass" d="M-5.4 -21.6H5.4L0.8 -12L5.4 -2.4H-5.4L-0.8 -12Z"/>
@@ -342,55 +342,59 @@ export const hourglass = (uid) => `<g class="cc-hourglass" transform="translate(
 export const sceneKind = (key) =>
   ({ all_valid: "valid", all_ok: "valid", expiring: "expiring", renew_soon: "expiring", dns_issue: "expiring", expired: "expired", invalid: "expired", site_down: "expired" })[key] ?? "idle";
 
-// The whole picture; `uid` keeps each card's clip paths apart on a page with several cards.
+// The whole picture, 230 × 80 (x 200 to 430): three framed certificates over a notary's desk with a letter, a wax stamp, the
+// padlock and a lamp. The third certificate follows the status. `uid` keeps each card's clip paths and gradients apart on a page with
+// several cards.
 export const certSceneSvg = (kind, uid) => {
   const crit = kind === "expired";
+  const tone = { valid: "ok", expiring: "soon", expired: "bad" }[kind] ?? "none";
+  const mark = { ok: "M-2 0l1.5 1.5l3 -3", soon: "M0 -2.6v3M0 2.6v.1", bad: "M-2 -2l4 4M2 -2l-4 4", none: "M-1.6 0h3.2" };
+  const frame = (x, w, h, seal) =>
+    `<rect class="cc-wood" x="${x}" y="6" width="${w}" height="${h}" rx="1.5"/><rect class="cc-paper" x="${x + 3}" y="9" width="${w - 6}" height="${h - 6}"/>` +
+    `<path class="cc-head" d="M${x + 8} 15H${x + w - 8}"/><path class="cc-lines" d="M${x + 8} 20H${x + w - 14}M${x + 8} 24H${x + w - 18}"/>` +
+    `<g class="cc-s-${seal}" transform="translate(${x + w - 11} ${h - 5})"><path class="cc-ribbon" d="M-3 3l-1 7l4 -2l4 2l-1 -7Z"/><circle class="cc-seal" r="4.5"/><path class="cc-mark" d="${mark[seal]}"/></g>`;
+  const rest = tone === "none" ? "none" : "ok";
   // Open padlock: the shackle lifted and swung out on its right leg.
   const shackle = crit
-    ? `<g class="cc-open"><path class="cc-shackle" d="M-7 -18V-25a7 7 0 0 1 14 0V-18" transform="translate(0 -6) rotate(-28 7 -18)"/></g>`
-    : `<path class="cc-shackle" d="M-7 -18V-25a7 7 0 0 1 14 0V-18"/>`;
-  const stamp = crit
-    ? `<g class="cc-stamp" transform="translate(24 21) rotate(-14)"><circle r="9"/><path d="M-4 -4L4 4M4 -4L-4 4"/></g>`
-    : "";
-  return `<svg class="cc-scene" viewBox="0 0 200 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
-    <path class="cc-wire" d="M138 3L113 12M138 3L163 12"/><circle class="cc-nail" cx="138" cy="3" r="1.4"/>
-    <g class="cc-frame"><g transform="translate(110 10)">
-      <rect class="cc-wood" width="56" height="40" rx="1.5"/><rect class="cc-paper" x="3" y="3" width="50" height="34"/>
-      <path class="cc-head" d="M16 10H40"/><path class="cc-lines" d="M12 17H44M12 23H38M12 29H30"/>
-      <g transform="translate(42 30)"><path class="cc-ribbon" d="M-3 2l-2 8 5-3 5 3-2-8"/><circle class="cc-seal" r="6"/><circle class="cc-seal-ring" r="3.6"/></g>
-      ${stamp}
-    </g></g>
-    <g class="cc-lock" transform="translate(70 80)">
-      ${shackle}
-      <rect class="cc-body" x="-12" y="-18" width="24" height="18" rx="3"/><rect class="cc-shine" x="-9.5" y="-16" width="3" height="13" rx="1.5"/>
-      <circle class="cc-hole" cy="-10.5" r="2.4"/><rect class="cc-hole" x="-1" y="-10" width="2" height="5" rx="1"/>
-    </g>
-    ${kind === "valid" ? `${sparkle(180, 30, 6, "s1")}${sparkle(193, 16, 3.4, "s2")}${sparkle(100, 16, 3, "s3")}` : ""}
-    ${kind === "expiring" ? hourglass(uid) : ""}
+    ? `<g class="cc-open"><path class="cc-shackle" d="M343 43v-6a6 6 0 0 1 12 0v3" transform="rotate(-20 355 43)"/></g>`
+    : `<path class="cc-shackle" d="M343 44v-6a6 6 0 0 1 12 0v6"/>`;
+  return `<svg class="cc-scene" viewBox="200 0 230 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
+    <rect class="cc-panel" x="200" y="54" width="230" height="26"/><path class="cc-panels" d="M200 54H430M228 58v18M268 58v18M308 58v18M348 58v18M388 58v18"/>
+    ${frame(226, 44, 34, rest)}${frame(278, 44, 34, rest)}
+    <g class="cc-frame">${frame(332, 46, 36, tone)}${crit ? '<g class="cc-stamp" transform="translate(350 21) rotate(-14)"><circle r="8"/><path d="M-3.6 -3.6L3.6 3.6M3.6 -3.6L-3.6 3.6"/></g>' : ""}</g>
+    <rect class="cc-desk" x="236" y="62" width="176" height="5" rx="1"/><rect class="cc-desk-b" x="244" y="67" width="160" height="13"/>
+    <path class="cc-paper" d="M262 62l22 -5l20 3l-22 5Z"/><path class="cc-lines" d="M270 60l16 -3M273 61.5l16 -3"/><circle cx="294" cy="60" r="3" fill="#c92a2a"/>
+    ${kind === "expiring" ? hourglass(uid) : '<rect x="312" y="52" width="9" height="10" rx="1" fill="#a87447"/><circle cx="316.5" cy="49" r="4.5" fill="#8a5a34"/><rect x="310" y="60" width="13" height="2.5" rx="1" fill="#c92a2a"/>'}
+    <path class="cc-brass" d="M392 61V41"/><rect x="384" y="60" width="17" height="3" rx="1" fill="#c9a227"/><defs><radialGradient id="cc-light-${uid}"><stop offset="0" stop-color="#ffd98a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></radialGradient></defs><ellipse class="cc-light" cx="392" cy="46" rx="28" ry="20" fill="url(#cc-light-${uid})"/><path class="cc-shade" d="M378 42q0 -10 14 -10t14 10Z"/>
+    <g class="cc-lock">${shackle}<rect class="cc-body" x="338" y="43" width="22" height="19" rx="3"/><rect class="cc-shine" x="340.5" y="45" width="3" height="14" rx="1.5"/><circle class="cc-hole" cx="349" cy="51" r="2.2"/><rect class="cc-hole" x="348" y="51.5" width="2" height="5" rx="1"/></g>
+    ${kind === "valid" ? `${sparkle(366, 45, 5, "s1")}${sparkle(332, 47, 3.6, "s2")}${sparkle(274, 11, 3.4, "s3")}${sparkle(327, 14, 3.8, "s2")}` : ""}
   </svg>`;
 };
 
-// The banner: wall colour, desk strip, the picture's colours and animations, day and night.
+// The banner: wall colour, floor strip, the picture's colours and animations, day and night.
 export const SCENE_STYLE = `
-  .banner { position: relative; overflow: hidden; height: 90px; --g: 10px; color: #10283f; background: #eef1f6;
-            --lock: #43a047; --seal: #f5b400; }
-  .banner.night { color: #fff; background: #262c3a; }
-  .banner.st-warn { --lock: #f5a623; } .banner.st-crit { --lock: #e5484d; } .banner.st-idle { --lock: #9aa3ae; --seal: #b7bec7; }
-  .banner.sc-expired { --seal: #b7bec7; }
-  .night.st-idle { --lock: #6f7887; --seal: #6f7887; } .night.sc-expired { --seal: #6f7887; }
-  /* The desk: a 10 px strip under the whole banner, edge to edge. */
-  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--g); background: #b98a5c; box-shadow: inset 0 2px 0 #d4a878; }
-  .night .ground { background: #4a3a2c; box-shadow: inset 0 2px 0 #5c4836; }
-  .cc-scene { position: absolute; right: 0; bottom: var(--g); height: calc(100% - var(--g)); width: min(200px, 56%); overflow: visible; }
-  .cc-wood { fill: #b0855a; } .night .cc-wood { fill: #8a6646; }
-  .cc-paper { fill: #fffdf5; } .night .cc-paper { fill: #3a4050; }
-  .cc-head { stroke: #8e97a3; stroke-width: 2; stroke-linecap: round; } .night .cc-head { stroke: #7d879a; }
-  .cc-lines { stroke: #c9ced6; stroke-width: 1.6; stroke-linecap: round; fill: none; } .night .cc-lines { stroke: #5c6578; }
-  .cc-wire { stroke: #8e97a3; stroke-width: .6; fill: none; } .night .cc-wire { stroke: #5c6578; }
-  .cc-nail { fill: #6b7380; } .night .cc-nail { fill: #8e97a3; }
-  .cc-ribbon { fill: #e5484d; } .sc-expired .cc-ribbon, .sc-idle .cc-ribbon { fill: #9aa3ae; }
-  .night.sc-expired .cc-ribbon, .night.sc-idle .cc-ribbon { fill: #5c6578; }
-  .cc-seal { fill: var(--seal); } .cc-seal-ring { fill: none; stroke: #fff; stroke-width: .8; }
+  .banner { position: relative; overflow: hidden; height: 90px; --g: 10px; color: #10283f; background: linear-gradient(180deg, #e7efe9, #cbdad0);
+            --lock: #2f9e50; }
+  .banner.night { color: #fff; background: linear-gradient(180deg, #22342c, #2e463b); }
+  .banner.st-warn { --lock: #f5a623; } .banner.st-crit { --lock: #e5484d; } .banner.st-idle { --lock: #9aa3ae; }
+  .night.st-idle { --lock: #6f7887; }
+  /* The floor: a 10 px strip under the whole banner, edge to edge. */
+  .ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--g); background: repeating-linear-gradient(90deg, #c79a6b 0 40px, #a57a4e 40px 41px); box-shadow: inset 0 1px 0 #a57a4e; }
+  .night .ground { background: repeating-linear-gradient(90deg, #5b4130 0 40px, #43301f 40px 41px); box-shadow: inset 0 1px 0 #6b4d3a; }
+  .cc-scene { position: absolute; right: 0; bottom: var(--g); height: calc(100% - var(--g)); width: 230px; overflow: visible;
+              -webkit-mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px)); mask-image: linear-gradient(90deg, transparent var(--sf0, 0px), #000 var(--sf1, 34px)); }
+  .cc-wood { fill: #8a6038; } .night .cc-wood { fill: #6b4a30; }
+  .cc-paper { fill: #fffaf0; } .night .cc-paper { fill: #cfc9bb; }
+  .cc-head { stroke: #59636f; stroke-width: 1.5; stroke-linecap: round; }
+  .cc-lines { stroke: #b9b3a4; stroke-width: 1.1; stroke-linecap: round; fill: none; } .night .cc-lines { stroke: #9a9484; }
+  .cc-panel { fill: #b98a5c; } .night .cc-panel { fill: #5b4130; } .cc-panels { stroke: #94693f; stroke-width: 1; fill: none; } .night .cc-panels { stroke: #43301f; }
+  .cc-desk { fill: #7a4e2c; } .cc-desk-b { fill: #5f3b20; } .night .cc-desk { fill: #3d2a1a; } .night .cc-desk-b { fill: #2e2014; }
+  .cc-brass { stroke: #c9a227; stroke-width: 2.4; } .cc-shade { fill: #2f8f5a; } .night .cc-shade { fill: #25794c; }
+  .cc-light { opacity: .5; } .night .cc-light { opacity: .7; }
+  .cc-ribbon { fill: #23853f; } .cc-seal { fill: #2fae54; } .cc-mark { fill: none; stroke: #fff; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+  .cc-s-soon .cc-ribbon { fill: #b35a00; } .cc-s-soon .cc-seal { fill: #f08c1a; }
+  .cc-s-bad .cc-ribbon { fill: #b2272a; } .cc-s-bad .cc-seal { fill: #e5383b; }
+  .cc-s-none .cc-ribbon { fill: #7d8794; } .cc-s-none .cc-seal { fill: #9aa3ae; }
   .cc-body { fill: var(--lock); } .cc-shackle { fill: none; stroke: var(--lock); stroke-width: 3; }
   .cc-shine { fill: #fff; opacity: .22; } .cc-hole { fill: #fff; } .night .cc-hole { fill: #f1f3f6; }
   .cc-spark { fill: #f5b400; transform-box: fill-box; transform-origin: center; animation: cc-twinkle 2.4s ease-in-out infinite; }
@@ -403,12 +407,12 @@ export const SCENE_STYLE = `
   .cc-sand-bot { transform-box: fill-box; transform-origin: 50% 100%; animation: cc-fill 4s linear infinite; }
   .cc-stream { stroke: #f5a623; stroke-width: .8; stroke-dasharray: 1.4 1.2; animation: cc-run .5s linear infinite; }
   /* Expired: the certificate hangs askew, its red stamp pulsing; the open shackle wobbles. */
-  .cc-frame { transform-box: view-box; transform-origin: 138px 3px; }
-  .sc-expired .cc-frame { transform: rotate(6deg); }
-  .cc-stamp circle { fill: rgba(229,72,77,.12); stroke: #e5484d; stroke-width: 1.6; }
+  .cc-frame { transform-box: view-box; transform-origin: 354px 6px; }
+  .sc-expired .cc-frame { transform: rotate(5deg); }
+  .cc-stamp circle { fill: rgba(229,72,77,.1); stroke: #e5484d; stroke-width: 1.6; }
   .cc-stamp path { stroke: #e5484d; stroke-width: 2; stroke-linecap: round; }
   .cc-stamp { animation: cc-pulse 2.4s ease-in-out infinite; }
-  .cc-open { transform-box: view-box; transform-origin: 77px 62px; animation: cc-wobble 3s ease-in-out infinite; }
+  .cc-open { transform-box: view-box; transform-origin: 355px 43px; animation: cc-wobble 3s ease-in-out infinite; }
   @keyframes cc-twinkle { 0%, 100% { transform: scale(.55); opacity: .45; } 50% { transform: scale(1); opacity: 1; } }
   @keyframes cc-empty { from { transform: scaleY(1); } to { transform: scaleY(.08); } }
   @keyframes cc-fill { from { transform: scaleY(.08); } to { transform: scaleY(1); } }
@@ -434,6 +438,23 @@ export const SCENE_STYLE = `
   .banner.night .zoom { color: #fff; background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
   .banner.night .zoom:hover { background: rgba(255,255,255,.22); color: #fff; }
   .banner + .content { padding-top: 12px; }
-  /* Narrow card: no room for the picture beside the text, the wall and the desk stay. */
+  /* Narrow card: no room for the picture beside the text, the wall and the floor stay. */
   @container (max-width: 299px) { .cc-scene { display: none; } .htext { right: 36px; } }
 `;
+
+// The picture fades in right of the header's text, whatever its length and the card's width: --sf0 and --sf1 are where
+// the fade starts and ends in the picture. `limit`: the share of the picture the text may cover at most.
+export const fitScene = (root, text, limit) => {
+  const banner = root?.querySelector?.(".banner");
+  const box = banner?.querySelector?.(".cc-scene")?.getBoundingClientRect?.();
+  if (!box?.width || !banner.style?.setProperty) return;
+  let end = 0;
+  for (const n of banner.querySelectorAll(text)) {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    end = Math.max(end, Math.min(n.getBoundingClientRect().right, range.getBoundingClientRect().right));
+  }
+  const from = Math.round(Math.min(Math.max(end - box.left - 4, 0), box.width * limit));
+  banner.style.setProperty("--sf0", `${from}px`);
+  banner.style.setProperty("--sf1", `${from + Math.round(box.width * 0.15)}px`);
+};
