@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 - 2026-12-22
+
+### Features
+- The illustrated header is redrawn as a notary's office: three framed certificates over a desk with a letter, a wax stamp, the padlock and a lamp.
+- The third certificate carries the status on its seal: green and valid, amber with the hourglass on the desk when one expires soon, red, stamped and askew with the padlock open once expired, grey when unknown. Every animation is kept.
+- The picture fades in right of the text, whatever the length of the title and the width of the card.
+
 ## 1.4.0 - 2026-12-20
 
 ### Features
