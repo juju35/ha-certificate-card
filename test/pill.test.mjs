@@ -1,4 +1,4 @@
-// The header's status pill rule (_fitPill), on a stand-in DOM: right after the title only while the title stays
+// The header's status pill rule (_measurePill), on a stand-in DOM: right after the title only while the title stays
 // whole and the pill's whole label fits beside it; otherwise on its own line under the subtitle (.below); in the
 // banner, with its dot alone (.dot-only) when the text still does not fit above the ground strip. Decided by
 // measurement only: no fixed width threshold, no share cap, no title cut down to a few characters.
@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { source } from "./source.mjs";
 
 const src = source;
-const method = src.match(/\n( +)_fitPill\(\) \{[\s\S]*?\n\1\}\n/)[0].trim();
+const method = src.match(/\n( +)_measurePill\(\) \{[\s\S]*?\n\1\}\n/)[0].trim();
 const textWidth = src.match(/(?:const|var) \w*[tT]extWidth = [\s\S]*?\n\};\n/)[0];
 const CLS = {"titles":  "titles",  "row":  "trow",  "pill":  "chip",  "name":  "name",  "sub":  "sub"};
 
@@ -71,7 +71,7 @@ const fit = (titles) => {
   const card = new Function("document", "getComputedStyle", `${textWidth}; const fitScene = () => {}; return { ${method} };`)(doc, gcs);
   card.isConnected = true;
   card.shadowRoot = { querySelectorAll: (sel) => (titles.matches(sel) ? [titles] : []) };
-  card._fitPill();
+  card._measurePill();
   return titles.cls;
 };
 

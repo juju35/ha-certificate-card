@@ -161,13 +161,24 @@ export class CertificateBase extends HTMLElement {
     this._fitPill();
   }
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The header's status pill goes right after the title, on its row, only while the title stays whole and the
   // pill's whole label fits beside it; otherwise it takes a line of its own under the subtitle (.below), the title
   // whole on its row (cut only when it does not fit alone). There, in the banner, the subtitle keeps one line; if the
   // text still does not fit above the ground strip, the pill keeps its dot alone (.dot-only, its label in its tooltip
   // and for screen readers). Measured after each render and on each new width, whatever the language: no fixed
   // width threshold.
-  _fitPill() {
+  _measurePill() {
     if (!this.isConnected) return;
     for (const t of this.shadowRoot?.querySelectorAll?.(".titles") || []) {
       const row = t.querySelector(".trow");
