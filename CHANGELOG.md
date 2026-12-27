@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.2 - 2026-12-27
+
+### Fixes
+- **Icon**: the card has its own icon in the Updates tab of System Hub, instead of the generic one.
+
 ## 1.5.1 - 2026-12-27
 
 ### Fixes
