@@ -60,6 +60,7 @@ export default {
   zoom_helper: "Switches the mini card to the full card and back",
   language: "Language",
   lang_auto: "Automatic",
+  animations: "Animations",
   illustration: "Illustrated header",
   illustration_theme: "Header picture",
   theme_auto: "Automatic (follows the theme)",

@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Prepína minikartu na celú kartu a späť",
   language: "Jazyk",
   lang_auto: "Automaticky",
+  animations: "Animácie",
   illustration: "Ilustrovaná hlavička",
   illustration_theme: "Obrázok hlavičky",
   theme_auto: "Automaticky (podľa témy)",

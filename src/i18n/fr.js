@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Bascule la mini-carte en carte complète, et inversement",
   language: "Langue",
   lang_auto: "Automatique",
+  animations: "Animations",
   illustration: "En-tête illustré",
   illustration_theme: "Image de l'en-tête",
   theme_auto: "Automatique (suit le thème)",

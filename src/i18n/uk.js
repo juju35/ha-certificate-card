@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Перемикає міні-картку на повну картку і назад",
   language: "Мова",
   lang_auto: "Автоматично",
+  animations: "Анімації",
   illustration: "Ілюстрований заголовок",
   illustration_theme: "Зображення заголовка",
   theme_auto: "Автоматично (за темою)",

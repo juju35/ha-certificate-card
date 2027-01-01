@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Schakelt de minikaart naar de volledige kaart en terug",
   language: "Taal",
   lang_auto: "Automatisch",
+  animations: "Animaties",
   illustration: "Geïllustreerde koptekst",
   illustration_theme: "Afbeelding van de koptekst",
   theme_auto: "Automatisch (volgt het thema)",

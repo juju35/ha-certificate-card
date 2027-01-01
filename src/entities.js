@@ -310,7 +310,7 @@ export const problem = (c) => c.cls === "crit" || c.cls === "warn";
 // - idle (unknown, unavailable): grey padlock and seals, nothing moves.
 // ---------------------------------------------------------------------------
 
-export const DEFAULTS = { illustration: true, illustration_theme: "auto" };
+export const DEFAULTS = { illustration: true, animations: true, illustration_theme: "auto" };
 export const opt = (config, key) => config?.[key] ?? DEFAULTS[key];
 
 // Night picture: forced by illustration_theme, else Home Assistant's dark mode alone (a light theme keeps the day
