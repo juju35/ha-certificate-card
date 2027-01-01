@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Pārslēdz mini kartīti uz pilno kartīti un atpakaļ",
   language: "Valoda",
   lang_auto: "Automātiski",
+  animations: "Animācijas",
   illustration: "Ilustrēta galvene",
   illustration_theme: "Galvenes attēls",
   theme_auto: "Automātiski (seko tēmai)",

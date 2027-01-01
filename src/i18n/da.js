@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Skifter minikortet til hele kortet og tilbage",
   language: "Sprog",
   lang_auto: "Automatisk",
+  animations: "Animationer",
   illustration: "Illustreret overskrift",
   illustration_theme: "Overskriftens billede",
   theme_auto: "Automatisk (følger temaet)",

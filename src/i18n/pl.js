@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Przełącza minikartę na pełną kartę i z powrotem",
   language: "Język",
   lang_auto: "Automatycznie",
+  animations: "Animacje",
   illustration: "Ilustrowany nagłówek",
   illustration_theme: "Obraz nagłówka",
   theme_auto: "Automatycznie (według motywu)",

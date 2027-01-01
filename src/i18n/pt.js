@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Alterna o mini cartão para o cartão completo e vice-versa",
   language: "Idioma",
   lang_auto: "Automático",
+  animations: "Animações",
   illustration: "Cabeçalho ilustrado",
   illustration_theme: "Imagem do cabeçalho",
   theme_auto: "Automático (segue o tema)",

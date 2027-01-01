@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Preklopi mini kartico na celotno kartico in nazaj",
   language: "Jezik",
   lang_auto: "Samodejno",
+  animations: "Animacije",
   illustration: "Ilustrirana glava",
   illustration_theme: "Slika glave",
   theme_auto: "Samodejno (sledi temi)",

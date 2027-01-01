@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Εναλλάσσει τη μίνι κάρτα στην πλήρη κάρτα και πίσω",
   language: "Γλώσσα",
   lang_auto: "Αυτόματα",
+  animations: "Κινούμενα σχέδια",
   illustration: "Εικονογραφημένη κεφαλίδα",
   illustration_theme: "Εικόνα κεφαλίδας",
   theme_auto: "Αυτόματο (ακολουθεί το θέμα)",

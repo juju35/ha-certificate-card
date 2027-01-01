@@ -175,6 +175,7 @@ language: fr
 |---|---|---|---|
 | `title` | both | Certificates (*Domain names* when only domain names are listed) | Card title |
 | `illustration` | both | `true` | Animated illustrated header (certificate on the wall, padlock on the desk, following the status); `false` keeps a classic header |
+| `animations` | both | `true` | The animations and the transitions: `false` stops everything that moves in this card, as the reduced motion setting of the system does for all of them |
 | `illustration_theme` | both | `auto` | Header picture: `auto` (follows the Home Assistant theme: night with a dark theme, day with a light theme), `day` or `night` |
 | `show_title` | both | `true` | Show the title in the header (e.g. `false` under a section heading of your own) |
 | `show_subtitle` | both | `true` | Show the next expiry under the title |

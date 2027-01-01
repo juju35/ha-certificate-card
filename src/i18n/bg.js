@@ -59,6 +59,7 @@ export default {
   zoom_helper: "Превключва мини картата към цялата карта и обратно",
   language: "Език",
   lang_auto: "Автоматично",
+  animations: "Анимации",
   illustration: "Илюстрирана заглавка",
   illustration_theme: "Изображение на заглавката",
   theme_auto: "Автоматично (следва темата)",
