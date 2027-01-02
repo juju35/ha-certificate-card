@@ -63,6 +63,7 @@ Certificates, domain names and DNS IP sensors are **discovered automatically**, 
 | Integration | What the cards show |
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/cert_expiry.svg" alt="" width="16"> [Certificate Expiry](https://www.home-assistant.io/integrations/cert_expiry/) (built in) | One row per certificate: host name, expiry date, days left, valid / expiring / expired / invalid with its error. Found automatically through the entity registry |
+| [Uptime Kuma](https://www.home-assistant.io/integrations/uptime_kuma/) (built in) | Its *Certificate days remaining* sensors are listed as certificates too, for the hosts Certificate Expiry does not watch. Found automatically through the entity registry |
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/whois.png" alt="" width="16"> [Whois](https://www.home-assistant.io/integrations/whois/) (built in) | One row per domain name, in a *Domain names* section: expiry date, registrar, days left, valid / expiring / expired. Found automatically through the entity registry (the *Days until expiration* sensor of each domain) |
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/dnsip.svg" alt="" width="16"> [DNS IP](https://www.home-assistant.io/integrations/dnsip/) (built in) | One DNS check per sensor: the resolved address, or *Not resolved*. Found automatically through the entity registry; the sensors of a domain name also give its *DNS ok* pill |
 | <img src="https://raw.githubusercontent.com/juju35/ha-certificate-card/main/images/ping.svg" alt="" width="16"> [Ping](https://www.home-assistant.io/integrations/ping/) (built in), or any connectivity binary sensor | One DNS check per entity: *Reachable* or *Unreachable*. Listed by hand with `dns_entities` (a Ping sensor often tracks a phone or a computer, not a server). A Ping sensor of a domain name, or of its `www.`, is its answer |
@@ -236,7 +237,7 @@ Only certificates needing attention (`only_problems: true`, no counters, no DNS 
 
 ## How it works
 
-The cards read the Home Assistant entity registry: every sensor of the Certificate Expiry integration (platform `cert_expiry`) is a certificate, every *Days until expiration* sensor of Whois (platform `whois`) a domain name, every sensor of DNS IP (platform `dnsip`) a DNS check. Entity ids can therefore be in any language or renamed without breaking the cards. A row is named after its device — a Certificate Expiry device carries the host name — unless you give it a `name`.
+The cards read the Home Assistant entity registry: every sensor of the Certificate Expiry integration (platform `cert_expiry`) is a certificate, as is every *Certificate days remaining* sensor of Uptime Kuma (platform `uptime_kuma`) for a host Certificate Expiry does not watch, every *Days until expiration* sensor of Whois (platform `whois`) a domain name, every sensor of DNS IP (platform `dnsip`) a DNS check. Entity ids can therefore be in any language or renamed without breaking the cards. A row is named after its device — a Certificate Expiry device carries the host name — unless you give it a `name`.
 
 A certificate's state is its expiry date. The days left are counted from now and checked every minute:
 

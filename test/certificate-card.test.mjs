@@ -47,6 +47,27 @@ test("discovery: the registry scan follows a new registry, and the states of the
   same(findCerts({ entities: reg2, states: st2 }).map((i) => i.entity), ["sensor.a", "sensor.b"]);
 });
 
+test("discovery: Uptime Kuma certificate sensors, except unknown ones and hosts already in Certificate Expiry", () => {
+  const e = (id, platform, translation_key, device_id) => ({ entity_id: id, platform, translation_key, device_id });
+  const reg = {
+    "sensor.a": e("sensor.a", "cert_expiry", undefined, "d1"),
+    "sensor.k_a": e("sensor.k_a", "uptime_kuma", "cert_days_remaining", "d2"),
+    "sensor.k_b": e("sensor.k_b", "uptime_kuma", "cert_days_remaining", "d3"),
+    "sensor.k_none": e("sensor.k_none", "uptime_kuma", "cert_days_remaining", "d4"),
+    "sensor.k_rt": e("sensor.k_rt", "uptime_kuma", "response_time", "d3"),
+  };
+  const st = {
+    "sensor.a": { state: iso(10), attributes: {} },
+    "sensor.k_a": { state: "40", attributes: {} },
+    "sensor.k_b": { state: "60", attributes: {} },
+    "sensor.k_none": { state: "unknown", attributes: {} },
+    "sensor.k_rt": { state: "12", attributes: {} },
+  };
+  const devices = { d1: { name: "a.example.org" }, d2: { name: "a.example.org" }, d3: { name: "b.example.org" }, d4: { name: "c.example.org" } };
+  same(findCerts({ entities: reg, states: st, devices }).map((i) => i.entity), ["sensor.a", "sensor.k_b"]);
+  same(findCerts({ entities: reg, states: st, devices }, { exclude: ["sensor.k_b"] }).map((i) => i.entity), ["sensor.a"]);
+});
+
 test("discovery: DNS IP sensors by default, dns_entities by hand, none with show_dns: false", () => {
   assert.equal(findDns(hass()).length, 3);
   same(findDns(hass(), { dns_entities: ["binary_sensor.passerelle"] }), [{ entity: "binary_sensor.passerelle" }]);

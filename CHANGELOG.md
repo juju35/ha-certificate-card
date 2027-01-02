@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0 - 2027-01-02
+
+### Features
+- **Uptime Kuma certificates**: the certificate expiry sensors of the Uptime Kuma integration (*Certificate days remaining*) are listed automatically, next to the Certificate Expiry ones. A host already watched by Certificate Expiry is shown once, and a monitor with no certificate (unknown) is left out. Nothing changes when `entities` is set.
+
 ## 1.6.0 - 2027-01-01
 
 ### Features

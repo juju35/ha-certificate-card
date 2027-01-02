@@ -30,8 +30,14 @@ export const byPlatform = (hass, platform, domain) => {
   return ids.filter((id) => hass.states?.[id]);
 };
 
+// The Uptime Kuma "certificate days remaining" sensors (platform `uptime_kuma`, translation key `cert_days_remaining`), from
+// the entity registry. A monitor with no HTTPS certificate reports unknown: it is left out.
+export const uptimeKumaCerts = (hass) =>
+  byPlatform(hass, "uptime_kuma", "sensor").filter((id) => hass.entities?.[id]?.translation_key === "cert_days_remaining" && hass.states?.[id]?.state !== "unknown");
+
 // The certificates the card lists: `entities` when set, else every Certificate Expiry sensor (from the registry,
-// else by its entity id when the registry is not there), minus `exclude`.
+// else by its entity id when the registry is not there) and every Uptime Kuma certificate sensor of a host that has no
+// Certificate Expiry sensor, minus `exclude`.
 export const findCerts = (hass, config = {}) => {
   const exclude = new Set(Array.isArray(config.exclude) ? config.exclude : []);
   let list = items(config.entities);
@@ -41,7 +47,14 @@ export const findCerts = (hass, config = {}) => {
       ids = Object.keys(hass?.states || {})
         .filter((id) => /^sensor\..*cert_expiry/.test(id))
         .sort();
-    list = ids.map((entity) => ({ entity }));
+    const hosts = new Set(ids.map((id) => hostOf(hass, id)));
+    const kuma = uptimeKumaCerts(hass).filter((id) => {
+      const host = hostOf(hass, id);
+      if (hosts.has(host)) return false;
+      hosts.add(host);
+      return true;
+    });
+    list = [...ids, ...kuma].map((entity) => ({ entity }));
   }
   return list.filter((i) => !exclude.has(i.entity));
 };
